@@ -32,8 +32,9 @@ export const AdminEscolas = () => {
     if (role === 2) acc.diretores += 1;
     else if (role === 3) acc.coordenadores += 1;
     else if (role === 4) acc.professores += 1;
+    else if (role === 5) acc.secretaria += 1;
     return acc;
-  }, { diretores: 0, coordenadores: 0, professores: 0 });
+  }, { diretores: 0, coordenadores: 0, professores: 0, secretaria: 0 });
   const selectedPlan = plans.find((plan) => plan.id === form.plano_id);
   const enabledResources = resources.filter((resource) => Boolean(enabled[resource.id]));
   const disabledResources = resources.filter((resource) => !enabled[resource.id]);
@@ -136,7 +137,7 @@ export const AdminEscolas = () => {
     }
   };
 
-  const roleLabel = (roleId) => ({ 2: "Diretor", 3: "Coordenador", 4: "Professor" })[Number(roleId)] || "Perfil desconhecido";
+  const roleLabel = (roleId) => ({ 2: "Diretor", 3: "Coordenador", 4: "Professor", 5: "Secretaria" })[Number(roleId)] || "Perfil desconhecido";
 
   const updateUserRole = async (userId, roleId) => {
     const { error } = await supabase.from("usuarios").update({ role_id: Number(roleId) }).eq("id", userId).eq("escola_id", id);
@@ -337,7 +338,7 @@ export const AdminEscolas = () => {
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-5">
           <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Distribuição da equipe</p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{stats.usuarios} usuários vinculados</p></div><FaChartPie className="text-slate-400" /></div>
           <div className="mt-4 space-y-3">
-            {[["Diretores", roleCounts.diretores], ["Coordenadores", roleCounts.coordenadores], ["Professores", roleCounts.professores]].map(([label, count]) => {
+            {[["Diretores", roleCounts.diretores], ["Coordenadores", roleCounts.coordenadores], ["Secretaria", roleCounts.secretaria], ["Professores", roleCounts.professores]].map(([label, count]) => {
               const percentage = stats.usuarios ? Math.round((count / stats.usuarios) * 100) : 0;
               return <div key={label}><div className="flex justify-between text-xs"><span className="font-medium text-slate-600 dark:text-slate-300">{label}</span><span className="text-slate-400">{count} · {percentage}%</span></div><div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-green-500" style={{ width: `${percentage}%` }} /></div></div>;
             })}
@@ -422,7 +423,7 @@ export const AdminEscolas = () => {
             <input required value={newUser.nome} onChange={(e) => setNewUser({ ...newUser, nome: e.target.value })} placeholder="Nome completo" className="rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-600" />
             <input required type="email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} placeholder="E-mail" className="rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-600" />
             <input required minLength={6} type="password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} placeholder="Senha inicial" className="rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-600" />
-            <select value={newUser.role_id} onChange={(e) => setNewUser({ ...newUser, role_id: e.target.value })} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"><option value="2">Diretor</option><option value="3">Coordenador</option><option value="4">Professor</option></select>
+            <select value={newUser.role_id} onChange={(e) => setNewUser({ ...newUser, role_id: e.target.value })} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"><option value="2">Diretor</option><option value="3">Coordenador</option><option value="5">Secretaria</option><option value="4">Professor</option></select>
             <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" checked={newUser.pdt} onChange={(e) => setNewUser({ ...newUser, pdt: e.target.checked })} className="h-4 w-4 accent-green-600" /> Professor PDT</label>
             <button disabled={creatingUser} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-slate-900">{creatingUser ? "Criando..." : "Criar usuário"}</button>
           </form>
@@ -433,7 +434,7 @@ export const AdminEscolas = () => {
             <tbody>{users.map((item) => <tr key={item.id} className="border-b border-slate-100 dark:border-slate-800">
               <td className="px-3 py-3 font-medium text-slate-800 dark:text-white">{item.nome}</td>
               <td className="px-3 py-3 text-slate-500 dark:text-slate-400">{item.email || "—"}</td>
-              <td className="px-3 py-3"><select value={item.role_id} onChange={(e) => void updateUserRole(item.id, e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-800 dark:text-white"><option value="2">Diretor</option><option value="3">Coordenador</option><option value="4">Professor</option></select></td>
+              <td className="px-3 py-3"><select value={item.role_id} onChange={(e) => void updateUserRole(item.id, e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-800 dark:text-white"><option value="2">Diretor</option><option value="3">Coordenador</option><option value="5">Secretaria</option><option value="4">Professor</option></select></td>
               <td className="px-3 py-3">{item.pdt ? "Sim" : "Não"}</td>
             </tr>)}</tbody>
           </table>

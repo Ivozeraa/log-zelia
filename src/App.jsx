@@ -5,6 +5,7 @@ import ProtectedRoute from "./routers/ProtectedRoute";
 import FeatureRoute from "./routers/FeatureRoute";
 import { Login } from "./pages/Login";
 import { ToastProvider } from "./components/ui/ToastProvide";
+import { HomeOuSelecao } from "./routers/HomeOuSelecao";
 
 const Layout = lazy(() => import("./Layout"));
 const LegalAndFeedback = lazy(() => import("./components/ui/LegalAndFeedback").then((m) => ({ default: m.LegalAndFeedback })));
@@ -34,6 +35,9 @@ const AdminEscolas = lazy(() => import("./pages/AdminEscolas").then((module) => 
 const AdminUsuarios = lazy(() => import("./pages/AdminUsuarios").then((module) => ({ default: module.AdminUsuarios })));
 const AdminAuditoria = lazy(() => import("./pages/AdminAuditoria").then((module) => ({ default: module.AdminAuditoria })));
 const AdminRecursos = lazy(() => import("./pages/AdminRecursos").then((module) => ({ default: module.AdminRecursos })));
+
+// Perfis da rotina pedagógica (a Secretaria usa apenas a Seleção de Estudantes).
+const EQUIPE_PEDAGOGICA = [1, 2, 3, 4];
 
 function PublicPageFallback() {
   return <div className="min-h-screen bg-white dark:bg-slate-950"><div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"><div className="h-10 w-36 animate-pulse rounded-xl bg-slate-200/80 dark:bg-slate-800/80" /><div className="mt-16 h-12 w-full max-w-xl animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-800/70" /></div></div>;
@@ -65,8 +69,8 @@ function App() {
         <Route path="/consultar-ocorrencias" element={<Suspense fallback={<PublicPageFallback />}><StudentOccurrenceLookup /></Suspense>} />
         <Route path="/login" element={<Login />} />
         <Route path="/app" element={<ProtectedAppRoutes />}>
-          <Route index element={<Home />} />
-          <Route path="advertencias" element={<FeatureRoute feature="ocorrencias"><Occurrences /></FeatureRoute>} />
+          <Route index element={<HomeOuSelecao><Home /></HomeOuSelecao>} />
+          <Route path="advertencias" element={<ProtectedRoute allowedRoles={EQUIPE_PEDAGOGICA}><FeatureRoute feature="ocorrencias"><Occurrences /></FeatureRoute></ProtectedRoute>} />
           <Route path="gestao" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><Management /></ProtectedRoute>} />
           <Route path="gestao/alunos" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><StudentManagement /></ProtectedRoute>} />
           <Route path="gestao/senhas-alunos" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><StudentPasswordReset /></ProtectedRoute>} />
@@ -78,12 +82,12 @@ function App() {
           <Route path="feedbacks" element={<ProtectedRoute allowedRoles={[1]}><AdminFeedbacks /></ProtectedRoute>} />
           <Route path="avisos" element={<ProtectedRoute allowedRoles={[1]}><AdminAvisos /></ProtectedRoute>} />
           <Route path="configuracoes" element={<Settings />} />
-          <Route path="horarios" element={<FeatureRoute feature="horarios"><Horarios /></FeatureRoute>} />
-          <Route path="frequencia" element={<FeatureRoute feature="frequencia"><Frequencia /></FeatureRoute>} />
+          <Route path="horarios" element={<ProtectedRoute allowedRoles={EQUIPE_PEDAGOGICA}><FeatureRoute feature="horarios"><Horarios /></FeatureRoute></ProtectedRoute>} />
+          <Route path="frequencia" element={<ProtectedRoute allowedRoles={EQUIPE_PEDAGOGICA}><FeatureRoute feature="frequencia"><Frequencia /></FeatureRoute></ProtectedRoute>} />
           <Route path="frequencia/ponto" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FeatureRoute feature="frequencia"><FrequenciaPonto /></FeatureRoute></ProtectedRoute>} />
           <Route path="frequencia/biometria" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FeatureRoute feature="frequencia"><FrequenciaBiometria /></FeatureRoute></ProtectedRoute>} />
-          <Route path="frequencia/registros" element={<FeatureRoute feature="frequencia"><FrequenciaRegistros /></FeatureRoute>} />
-          <Route path="selecao" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FeatureRoute feature="selecao_ep"><Selecao /></FeatureRoute></ProtectedRoute>} />
+          <Route path="frequencia/registros" element={<ProtectedRoute allowedRoles={EQUIPE_PEDAGOGICA}><FeatureRoute feature="frequencia"><FrequenciaRegistros /></FeatureRoute></ProtectedRoute>} />
+          <Route path="selecao" element={<ProtectedRoute allowedRoles={[1, 2, 3, 5]}><FeatureRoute feature="selecao_ep"><Selecao /></FeatureRoute></ProtectedRoute>} />
           <Route path="gestao/frequencia" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FrequenciaManagement /></ProtectedRoute>} />
           <Route path="editar-perfil" element={<EditProfile />} />
           <Route path="suporte" element={<Suporte />} />

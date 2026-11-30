@@ -15,8 +15,11 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 $$;
 
 create table if not exists public.escolas (id uuid primary key default gen_random_uuid(), nome text not null);
+create table if not exists public.roles (id smallint primary key, nome text not null);
+insert into public.roles (id, nome) values (1, 'admin'), (2, 'direcao'), (3, 'coordenacao'), (4, 'professor')
+on conflict (id) do nothing;
 create table if not exists public.usuarios (
-  id uuid primary key, nome text, role_id integer not null, escola_id uuid references public.escolas(id)
+  id uuid primary key, nome text, role_id integer not null references public.roles(id), escola_id uuid references public.escolas(id)
 );
 create table if not exists public.logview_recursos (
   id uuid primary key default gen_random_uuid(), chave text unique, nome text, descricao text, ativo boolean
@@ -36,6 +39,6 @@ language sql stable security definer set search_path = '' as $$
 $$;
 create or replace function private.current_user_is_global_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select role_id = 1 and escola_id is null from public.usuarios where id = auth.uid()), false)
+  select exists (select 1 from public.usuarios where id = auth.uid() and role_id = 1)
 $$;
 grant execute on all functions in schema private, auth to authenticated;

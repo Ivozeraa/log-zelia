@@ -2,8 +2,25 @@
 
 Gerencia o processo seletivo de ingresso na 1ª série da EEEP: inscrições progressivas, conferência de documentos, classificação auditável e publicação do resultado. Ele substitui a planilha `INSCRIÇÕES ES ENF2026`.
 
-- Rota: `/app/selecao`. Acesso para Super Admin, Diretor e Coordenador.
+- Rota: `/app/selecao`. Acesso para Super Admin, Diretor, Coordenador e Secretaria.
 - Recurso da plataforma: `selecao_ep`. Começa **desabilitado** em todas as escolas. Para ativar, vá em *Administração → Recursos*.
+
+## Perfis e permissões
+
+| Ação | Diretor / Coordenador | Secretaria (perfil 5) |
+|---|---|---|
+| Ver painel, inscrições, classificação e histórico | ✓ | ✓ |
+| Cadastrar, editar e excluir inscrições; conferir documentos | ✓ | ✓ |
+| Deferir, indeferir e registrar desistência | ✓ | ✓ |
+| Salvar versões da classificação; exportar Excel e PDF | ✓ | ✓ |
+| Criar e configurar o processo (cursos, vagas, cotas, documentos) | ✓ | — |
+| Publicar resultado; excluir versões; excluir o processo | ✓ | — |
+
+A Secretaria (`role_id = 5`, migration `20261130200000_add_secretaria_role.sql`) não recebe nenhuma permissão nova nos outros módulos: as funções `can_manage_school` e `horario_tem_acesso` continuam restritas aos perfis 1 a 3. No menu, ela vê só a Seleção de Estudantes, o Suporte e as Configurações. Ao entrar no sistema, vai direto para o módulo. As rotas de Advertências, Frequência e Horários ficam bloqueadas para ela.
+
+Quem pode cadastrar uma conta de Secretaria:
+- o **Super Admin**, em *Administração → Escolas* ou *Gestão*;
+- o **Diretor** e o **Coordenador**, em *Gestão*, sempre na própria escola.
 
 ## Regras de classificação
 
@@ -32,7 +49,9 @@ O teste `src/utils/selecao/__tests__/planilha.test.js` usa os 112 candidatos da 
 
 ## Banco de dados
 
-Migration: `supabase/migrations/20261130190000_create_selecao_estudantes_ep.sql`
+Migrations:
+- `supabase/migrations/20261130190000_create_selecao_estudantes_ep.sql`: cria o módulo;
+- `supabase/migrations/20261130200000_add_secretaria_role.sql`: adiciona o perfil Secretaria e separa as permissões de *operar* e *gerir*.
 
 | Tabela | Conteúdo |
 |---|---|
@@ -58,6 +77,17 @@ Garantias no banco:
 - **Nenhum arquivo é armazenado.** O módulo guarda apenas o checklist com a situação de cada documento.
 
 RPC `selecao_criar_processo_padrao(...)`: cria um processo com a estrutura do Anexo I. São 4 cursos × (2 PCD, 10 Bairro Pública, 3 Bairro Privada, 24 Ampla Pública, 6 Ampla Privada) e os 4 documentos do item 5.1.
+
+### Função `create-user` (Edge Function)
+
+A versão que estava publicada criava usuários com **qualquer perfil, inclusive Super Admin, sem conferir quem fazia a chamada**. A nova versão (`supabase/functions/create-user/index.ts`) passa a exigir uma sessão válida e aplica as regras abaixo.
+
+| Quem chama | O que pode criar |
+|---|---|
+| Super Admin | Qualquer perfil, em qualquer escola |
+| Diretor | Perfis abaixo do seu (Coordenador, Professor e Secretaria), só na própria escola |
+| Coordenador | Perfis abaixo do seu (Professor e Secretaria), só na própria escola |
+| Demais perfis | Nada: a chamada é recusada |
 
 ### Aplicar
 

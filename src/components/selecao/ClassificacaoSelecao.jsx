@@ -61,7 +61,7 @@ function ListaModalidade({ lista, casas, onAbrir, nomeMod }) {
   );
 }
 
-export function ClassificacaoSelecao({ dados, onAbrirCandidato, onExportarResultado, exportando }) {
+export function ClassificacaoSelecao({ dados, podeGerir = false, onAbrirCandidato, onExportarResultado, exportando }) {
   const { estrutura, previa, snapshots } = dados;
   const regras = mergeRegras(estrutura.processo.regras);
   const [cursoId, setCursoId] = useState(estrutura.cursos[0]?.id || "");
@@ -182,7 +182,7 @@ export function ClassificacaoSelecao({ dados, onAbrirCandidato, onExportarResult
         </Section>
       </div>
 
-      <Section title="Versões" subtitle="Cada versão congela o resultado para conferência, recurso e publicação.">
+      <Section title="Versões" subtitle={podeGerir ? "Cada versão congela o resultado para conferência, recurso e publicação." : "Salve versões para conferência. A publicação é feita pela direção ou coordenação."}>
         {publicado && (
           <div className="mb-3 rounded-xl border border-green-300 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
             <FaLock className="mr-1 inline" /> Publicado: versão {publicado.versao} ({publicado.etapa}) em {new Date(publicado.publicada_em).toLocaleString("pt-BR")}
@@ -200,8 +200,8 @@ export function ClassificacaoSelecao({ dados, onAbrirCandidato, onExportarResult
                 {s.observacao && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{s.observacao}</p>}
                 <div className="mt-2 flex flex-wrap gap-1">
                   <Btn size="sm" variant="secondary" onClick={() => ver(s)}><FaEye /> Ver</Btn>
-                  {!s.publicada && <Btn size="sm" onClick={() => { setPublicar(s); setEtapaPub(snapshots.some((x) => x.publicada && x.etapa === "preliminar") ? "final" : "preliminar"); }}><FaBullhorn /> Publicar</Btn>}
-                  {!s.publicada && <Btn size="sm" variant="ghost" onClick={() => setExcluir(s)} aria-label="Excluir versão"><FaTrash /></Btn>}
+                  {!s.publicada && podeGerir && <Btn size="sm" onClick={() => { setPublicar(s); setEtapaPub(snapshots.some((x) => x.publicada && x.etapa === "preliminar") ? "final" : "preliminar"); }}><FaBullhorn /> Publicar</Btn>}
+                  {!s.publicada && podeGerir && <Btn size="sm" variant="ghost" onClick={() => setExcluir(s)} aria-label="Excluir versão"><FaTrash /></Btn>}
                 </div>
               </li>
             ))}

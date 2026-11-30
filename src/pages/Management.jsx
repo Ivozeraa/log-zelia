@@ -20,6 +20,7 @@ const ROLES = [
   { id: 2, label: "Diretor" },
   { id: 3, label: "Coordenador" },
   { id: 4, label: "Professor" },
+  { id: 5, label: "Secretaria" },
 ];
 
 export const Management = () => {

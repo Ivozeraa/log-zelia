@@ -10,5 +10,6 @@ dropdb --if-exists "$DB"
 createdb "$DB"
 psql -v ON_ERROR_STOP=1 -q -o /dev/null -d "$DB" -f supabase/tests/selecao/00_supabase_stubs.sql
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/migrations/20261130190000_create_selecao_estudantes_ep.sql
+psql -v ON_ERROR_STOP=1 -q -d "$DB" -f supabase/migrations/20261130200000_add_secretaria_role.sql
 psql -v ON_ERROR_STOP=1 -q -o /dev/null -d "$DB" -f supabase/tests/selecao/10_selecao_rls_e_regras.sql
 dropdb "$DB"

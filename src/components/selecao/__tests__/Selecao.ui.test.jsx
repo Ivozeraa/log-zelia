@@ -9,6 +9,8 @@ import { MODALIDADES_PADRAO, VAGAS_PADRAO } from "../../../utils/selecao/padrao"
 vi.mock("../../../hooks/useSchool", () => ({
   useSchool: () => ({ school: { id: "esc", nome: "EEEP Teste" }, schools: [{ id: "esc", nome: "EEEP Teste" }], schoolId: "esc", isGlobalAdmin: false, switchSchool: vi.fn(), loading: false }),
 }));
+let usuarioAtual = { id: "u1", nome: "Diretora", role_id: 2, escola_id: "esc" };
+vi.mock("../../../hooks/useAuth", () => ({ useAuth: () => ({ user: usuarioAtual, loading: false }) }));
 vi.mock("../../../utils/notify", () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock("recharts", async () => {
   const React = await import("react");
@@ -28,6 +30,7 @@ const tiposDocumento = [
 const notas = (v) => Object.fromEntries(["LP", "ARTE", "EF", "LE", "GEO", "HIST", "CIE", "MAT", "REL"].map((c) => [c, { 6: v, 7: v, 8: v, 9: v }]));
 let candidatos;
 let documentos;
+let snapshots = [];
 
 vi.mock("../../../services/selecaoService", async () => {
   const real = await vi.importActual("../../../services/selecaoService");
@@ -37,7 +40,7 @@ vi.mock("../../../services/selecaoService", async () => {
     carregarEstrutura: vi.fn(async () => ({ processo, cursos, modalidades, vagas, tiposDocumento })),
     listarCandidatos: vi.fn(async () => candidatos),
     listarDocumentosDoProcesso: vi.fn(async () => documentos),
-    listarSnapshots: vi.fn(async () => []),
+    listarSnapshots: vi.fn(async () => snapshots),
     listarHistorico: vi.fn(async () => [{ id: 1, entidade: "selecao_candidatos", acao: "update", alteracoes: { situacao_inscricao: { de: "em_analise", para: "deferida" } }, usuario_nome: "Diretor", created_at: "2026-12-02T10:00:00Z" }]),
     criarCandidato: vi.fn(async ({ dados }) => {
       const novo = { ...dados, id: "novo", numero_inscricao: candidatos.length + 1, processo_id: "p1", escola_id: "esc" };
@@ -56,6 +59,7 @@ const { Selecao } = await import("../../../pages/Selecao");
 const renderPagina = (rota = "/app/selecao") => render(<MemoryRouter initialEntries={[rota]}><Selecao /></MemoryRouter>);
 
 beforeEach(() => {
+  usuarioAtual = { id: "u1", nome: "Diretora", role_id: 2, escola_id: "esc" };
   candidatos = [
     { id: "c1", numero_inscricao: 1, processo_id: "p1", nome: "Ana Souza", data_nascimento: "2010-05-01", curso_id: "ENF", modalidade_codigo: "AMPLA_PUB", rede_origem: "publica", situacao_inscricao: "deferida", notas: notas(9), data_recebimento_documentacao: "2026-12-01" },
     { id: "c2", numero_inscricao: 2, processo_id: "p1", nome: "Beto Lima", data_nascimento: "2011-02-01", curso_id: "ENF", modalidade_codigo: "AMPLA_PUB", rede_origem: "publica", situacao_inscricao: "em_analise", notas: notas(8), data_recebimento_documentacao: "2026-12-02" },
@@ -140,5 +144,23 @@ describe("página de Seleção", () => {
     renderPagina("/app/selecao?aba=configuracao");
     expect(await screen.findByText("Cursos e vagas")).toBeTruthy();
     expect(screen.getByLabelText("Vagas Enfermagem Ampla Concorrência — Rede Pública").value).toBe("24");
+  });
+
+  it("secretaria opera o módulo sem configurar nem publicar", async () => {
+    usuarioAtual = { id: "u5", nome: "Secretária", role_id: 5, escola_id: "esc" };
+    snapshots = [{ id: "s1", versao: 1, etapa: "previa", publicada: false, resumo: { aprovados: 1 }, gerada_em: "2026-12-10T10:00:00Z" }];
+    renderPagina("/app/selecao?aba=configuracao");
+    // a aba de configuração não existe para a secretaria: cai no painel
+    expect(await screen.findByText("Situação do processo")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /Configuração/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Novo processo/ })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: /Classificação/ }));
+    expect(await screen.findByText("Versão 1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Publicar/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Salvar versão/ })).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: /Candidatos/ }));
+    expect(await screen.findByRole("button", { name: /Nova inscrição/ })).toBeTruthy();
+    snapshots = [];
   });
 });

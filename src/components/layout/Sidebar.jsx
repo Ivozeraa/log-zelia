@@ -21,12 +21,13 @@ export const Sidebar = ({ open, setOpen }) => {
   const canSeeManagement = [1, 2, 3].includes(user?.role_id)
   const canManageAnnouncements = Number(user?.role_id) === 1
   const canAccessPlatformAdmin = Number(user?.role_id) === 1
-  const canSeeSchedules = Number(user?.role_id) !== 4
+  const isSecretaria = Number(user?.role_id) === 5
+  const canSeeSchedules = [1, 2, 3].includes(Number(user?.role_id))
   const { hasFeature, loading: featuresLoading } = useSchoolFeatures()
-  const canSeeOccurrences = featuresLoading || hasFeature('ocorrencias')
+  const canSeeOccurrences = !isSecretaria && (featuresLoading || hasFeature('ocorrencias'))
   const canSeeHorarios = featuresLoading || hasFeature('horarios')
-  const canSeeFrequencia = featuresLoading || hasFeature('frequencia')
-  const canSeeSelecao = canSeeManagement && !featuresLoading && hasFeature('selecao_ep')
+  const canSeeFrequencia = !isSecretaria && (featuresLoading || hasFeature('frequencia'))
+  const canSeeSelecao = [1, 2, 3, 5].includes(Number(user?.role_id)) && !featuresLoading && hasFeature('selecao_ep')
   const isFrequenciaRoute = location.pathname.startsWith('/app/frequencia')
 
   useEffect(() => {

@@ -4,8 +4,9 @@ import { Link } from "react-router-dom";
 import { supabase } from "../utils/supabase";
 import { notify } from "../utils/notify";
 import { PageTitle } from "../components/ui/PageTitle";
+import { ROLE_LABELS } from "../utils/roles";
 
-const roleLabels = { 1: "Super Admin", 2: "Diretor", 3: "Coordenador", 4: "Professor" };
+const roleLabels = ROLE_LABELS;
 
 export const AdminUsuarios = () => {
   const [users, setUsers] = useState([]);
@@ -136,6 +137,7 @@ export const AdminUsuarios = () => {
               <option value="2">Diretor</option>
               <option value="3">Coordenador</option>
               <option value="4">Professor</option>
+              <option value="5">Secretaria</option>
             </select>
             <select value={schoolFilter} onChange={(e) => setSchoolFilter(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white lg:w-56">
               <option value="todos">Todas as escolas</option>

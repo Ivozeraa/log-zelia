@@ -4,6 +4,8 @@ import { FaChartPie, FaUsers, FaListOl, FaCog, FaPlus, FaGraduationCap } from "r
 import { PageTitle } from "../components/ui/PageTitle";
 import { CustomSelect } from "../components/ui/CustomSelect";
 import { useSchool } from "../hooks/useSchool";
+import { useAuth } from "../hooks/useAuth";
+import { podeGerirSelecao } from "../utils/roles";
 import { useProcessos, useProcessoSelecao } from "../hooks/useSelecao";
 import { Badge, Btn, EmptyState, Section, Select, Tabs } from "../components/selecao/ui";
 import { STATUS_PROCESSO } from "../components/selecao/statusProcesso";
@@ -42,9 +44,12 @@ async function carregarLogo() {
 
 export function Selecao() {
   const { school, schools, schoolId, isGlobalAdmin, switchSchool } = useSchool();
+  const { user } = useAuth();
+  const podeGerir = podeGerirSelecao(user);
   const { processos, loading: loadingProcessos, error: erroProcessos, reload: recarregarProcessos } = useProcessos(schoolId);
   const [params, setParams] = useSearchParams();
-  const aba = params.get("aba") || "painel";
+  const abaParam = params.get("aba") || "painel";
+  const aba = abaParam === "configuracao" && !podeGerir ? "painel" : abaParam;
   const setAba = (valor) => setParams((p) => { const n = new URLSearchParams(p); n.set("aba", valor); return n; }, { replace: true });
 
   const [processoId, setProcessoId] = useState("");
@@ -131,7 +136,7 @@ export function Selecao() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Select aria-label="Processo seletivo" value={processoId} onChange={(e) => setProcessoId(e.target.value)} options={processos.map((p) => ({ value: p.id, label: `${p.nome} (${p.ano_letivo})` }))} className="sm:w-72" />
             {processoAtual && <Badge tone={STATUS_PROCESSO[processoAtual.status]?.tone}>{STATUS_PROCESSO[processoAtual.status]?.label}</Badge>}
-            <Btn variant="secondary" onClick={() => setCriando(true)} title="Novo processo"><FaPlus /> <span className="sm:hidden lg:inline">Novo processo</span></Btn>
+            {podeGerir && <Btn variant="secondary" onClick={() => setCriando(true)} title="Novo processo"><FaPlus /> <span className="sm:hidden lg:inline">Novo processo</span></Btn>}
           </div>
         )}
       </div>
@@ -148,6 +153,8 @@ export function Selecao() {
         <div className="h-40 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-900" />
       ) : erroProcessos ? (
         <EmptyState title="Não foi possível carregar" text={erroProcessos} action={<Btn onClick={recarregarProcessos}>Tentar novamente</Btn>} />
+      ) : !processos.length && !podeGerir ? (
+        <EmptyState icon={FaGraduationCap} title="Nenhum processo seletivo cadastrado" text="A direção ou a coordenação precisa criar o processo seletivo antes de iniciar as inscrições." />
       ) : criando || !processos.length ? (
         <NovoProcesso
           escolaId={schoolId}
@@ -167,7 +174,7 @@ export function Selecao() {
               { value: "painel", label: "Painel", icon: FaChartPie },
               { value: "candidatos", label: "Candidatos", icon: FaUsers, count: dados.candidatos.length },
               { value: "classificacao", label: "Classificação", icon: FaListOl },
-              { value: "configuracao", label: "Configuração", icon: FaCog },
+              ...(podeGerir ? [{ value: "configuracao", label: "Configuração", icon: FaCog }] : []),
             ]}
           />
 
@@ -185,9 +192,9 @@ export function Selecao() {
             />
           )}
           {aba === "classificacao" && (
-            <ClassificacaoSelecao dados={dados} onAbrirCandidato={(id) => setDetalheId(id)} onExportarResultado={exportarResultado} exportando={exportando} />
+            <ClassificacaoSelecao dados={dados} podeGerir={podeGerir} onAbrirCandidato={(id) => setDetalheId(id)} onExportarResultado={exportarResultado} exportando={exportando} />
           )}
-          {aba === "configuracao" && (
+          {aba === "configuracao" && podeGerir && (
             <ConfiguracaoSelecao
               dados={dados}
               onProcessoAtualizado={() => recarregarProcessos()}
