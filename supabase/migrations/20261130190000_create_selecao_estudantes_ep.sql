@@ -545,6 +545,26 @@ create trigger trg_selecao_classificacoes_guard
 before insert or update on public.selecao_classificacoes
 for each row execute function private.selecao_classificacoes_guard();
 
+-- Processo com resultado publicado não pode ser excluído (preserva o registro oficial).
+create or replace function private.selecao_processos_guard_delete()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.selecao_classificacoes c where c.processo_id = old.id and c.publicada) then
+    raise exception 'Este processo tem resultado publicado e não pode ser excluído. Altere o status para "encerrado".'
+      using errcode = '42501';
+  end if;
+  return old;
+end;
+$$;
+
+drop trigger if exists trg_selecao_processos_guard_delete on public.selecao_processos;
+create trigger trg_selecao_processos_guard_delete
+before delete on public.selecao_processos
+for each row execute function private.selecao_processos_guard_delete();
+
 -- ---------------------------------------------------------------------------
 -- Histórico (auditoria) de candidatos, documentos e classificações
 -- ---------------------------------------------------------------------------
@@ -606,6 +626,8 @@ begin
         'modalidade_codigo', v_new -> 'modalidade_codigo'
       )
     end;
+  elsif tg_table_name = 'selecao_classificacoes' then
+    v_diff := jsonb_build_object('versao', v_old -> 'versao', 'etapa', v_old -> 'etapa', 'resumo', v_old -> 'resumo');
   else
     v_diff := jsonb_build_object('registro', v_old - 'notas');
   end if;
@@ -613,6 +635,11 @@ begin
   -- Ao excluir um candidato, os documentos são apagados em cascata; basta o registro do candidato.
   if tg_op = 'DELETE' and tg_table_name = 'selecao_candidato_documentos' then
     return old;
+  end if;
+
+  -- Exclusão do processo inteiro (cascata): o histórico vai junto, nada a registrar.
+  if not exists (select 1 from public.selecao_processos p where p.id = (v_row ->> 'processo_id')::uuid) then
+    return coalesce(new, old);
   end if;
 
   insert into public.selecao_historico (escola_id, processo_id, candidato_id, entidade, acao, alteracoes, usuario_id)
@@ -643,7 +670,7 @@ for each row execute function private.selecao_registrar_historico();
 
 drop trigger if exists trg_selecao_classificacoes_historico on public.selecao_classificacoes;
 create trigger trg_selecao_classificacoes_historico
-after insert or update on public.selecao_classificacoes
+after insert or update or delete on public.selecao_classificacoes
 for each row execute function private.selecao_registrar_historico();
 
 -- ---------------------------------------------------------------------------

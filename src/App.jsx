@@ -26,6 +26,7 @@ const FrequenciaManagement = lazy(() => import("./pages/FrequenciaManagement").t
 const FrequenciaPonto = lazy(() => import("./pages/FrequenciaPonto").then((module) => ({ default: module.FrequenciaPonto })));
 const FrequenciaBiometria = lazy(() => import("./pages/FrequenciaBiometria").then((module) => ({ default: module.FrequenciaBiometria })));
 const FrequenciaRegistros = lazy(() => import("./pages/FrequenciaRegistros").then((module) => ({ default: module.FrequenciaRegistros })));
+const Selecao = lazy(() => import("./pages/Selecao").then((module) => ({ default: module.Selecao })));
 const AdminFeedbacks = lazy(() => import("./pages/AdminFeedbacks").then((module) => ({ default: module.AdminFeedbacks })));
 const AdminAvisos = lazy(() => import("./pages/AdminAvisos").then((module) => ({ default: module.AdminAvisos })));
 const Admin = lazy(() => import("./pages/Admin").then((module) => ({ default: module.Admin })));
@@ -82,6 +83,7 @@ function App() {
           <Route path="frequencia/ponto" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FeatureRoute feature="frequencia"><FrequenciaPonto /></FeatureRoute></ProtectedRoute>} />
           <Route path="frequencia/biometria" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FeatureRoute feature="frequencia"><FrequenciaBiometria /></FeatureRoute></ProtectedRoute>} />
           <Route path="frequencia/registros" element={<FeatureRoute feature="frequencia"><FrequenciaRegistros /></FeatureRoute>} />
+          <Route path="selecao" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FeatureRoute feature="selecao_ep"><Selecao /></FeatureRoute></ProtectedRoute>} />
           <Route path="gestao/frequencia" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><FrequenciaManagement /></ProtectedRoute>} />
           <Route path="editar-perfil" element={<EditProfile />} />
           <Route path="suporte" element={<Suporte />} />

@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, within, waitFor, cleanup } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { MODALIDADES_PADRAO, VAGAS_PADRAO } from "../../../utils/selecao/padrao";
+
+// ---- mocks de contexto e serviços ----
+vi.mock("../../../hooks/useSchool", () => ({
+  useSchool: () => ({ school: { id: "esc", nome: "EEEP Teste" }, schools: [{ id: "esc", nome: "EEEP Teste" }], schoolId: "esc", isGlobalAdmin: false, switchSchool: vi.fn(), loading: false }),
+}));
+vi.mock("../../../utils/notify", () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
+vi.mock("recharts", async () => {
+  const React = await import("react");
+  const Stub = ({ children }) => React.createElement("div", null, children);
+  return { ResponsiveContainer: Stub, BarChart: Stub, Bar: () => null, XAxis: () => null, YAxis: () => null, Tooltip: () => null, CartesianGrid: () => null, Legend: () => null };
+});
+
+const processo = { id: "p1", escola_id: "esc", nome: "Seleção 2027", ano_letivo: 2027, status: "inscricoes_abertas", regras: { bairros_regiao: ["Eucaliptos", "Casa Própria"] } };
+const cursos = [{ id: "ENF", nome: "Enfermagem", ordem: 1 }, { id: "IA", nome: "Inteligência Artificial", ordem: 2 }];
+const modalidades = MODALIDADES_PADRAO.map((m, i) => ({ ...m, id: `m${i}`, exige_documento_pcd: m.codigo === "PCD", exige_residencia_regiao: m.codigo.startsWith("BAIRRO") }));
+const vagas = cursos.flatMap((c) => Object.entries(VAGAS_PADRAO).map(([modalidade_codigo, quantidade]) => ({ curso_id: c.id, modalidade_codigo, quantidade })));
+const tiposDocumento = [
+  { id: "t1", nome: "Documento de identificação", obrigatorio: true, ativo: true, modalidades: null },
+  { id: "t2", nome: "Comprovante de residência", obrigatorio: true, ativo: true, modalidades: null },
+  { id: "t3", nome: "Laudo / avaliação PCD", obrigatorio: true, ativo: true, modalidades: ["PCD"] },
+];
+const notas = (v) => Object.fromEntries(["LP", "ARTE", "EF", "LE", "GEO", "HIST", "CIE", "MAT", "REL"].map((c) => [c, { 6: v, 7: v, 8: v, 9: v }]));
+let candidatos;
+let documentos;
+
+vi.mock("../../../services/selecaoService", async () => {
+  const real = await vi.importActual("../../../services/selecaoService");
+  return {
+    ...real,
+    listarProcessos: vi.fn(async () => [processo]),
+    carregarEstrutura: vi.fn(async () => ({ processo, cursos, modalidades, vagas, tiposDocumento })),
+    listarCandidatos: vi.fn(async () => candidatos),
+    listarDocumentosDoProcesso: vi.fn(async () => documentos),
+    listarSnapshots: vi.fn(async () => []),
+    listarHistorico: vi.fn(async () => [{ id: 1, entidade: "selecao_candidatos", acao: "update", alteracoes: { situacao_inscricao: { de: "em_analise", para: "deferida" } }, usuario_nome: "Diretor", created_at: "2026-12-02T10:00:00Z" }]),
+    criarCandidato: vi.fn(async ({ dados }) => {
+      const novo = { ...dados, id: "novo", numero_inscricao: candidatos.length + 1, processo_id: "p1", escola_id: "esc" };
+      candidatos.push(novo);
+      documentos.push(...tiposDocumento.filter((t) => !t.modalidades || t.modalidades.includes(dados.modalidade_codigo)).map((t) => ({ id: `d-${t.id}`, candidato_id: "novo", tipo_id: t.id, situacao: "pendente" })));
+      return novo;
+    }),
+    atualizarCandidato: vi.fn(async (id, dados) => ({ ...candidatos.find((c) => c.id === id), ...dados })),
+    atualizarDocumento: vi.fn(async (id, d) => ({ ...documentos.find((x) => x.id === id), ...d })),
+  };
+});
+
+const service = await import("../../../services/selecaoService");
+const { Selecao } = await import("../../../pages/Selecao");
+
+const renderPagina = (rota = "/app/selecao") => render(<MemoryRouter initialEntries={[rota]}><Selecao /></MemoryRouter>);
+
+beforeEach(() => {
+  candidatos = [
+    { id: "c1", numero_inscricao: 1, processo_id: "p1", nome: "Ana Souza", data_nascimento: "2010-05-01", curso_id: "ENF", modalidade_codigo: "AMPLA_PUB", rede_origem: "publica", situacao_inscricao: "deferida", notas: notas(9), data_recebimento_documentacao: "2026-12-01" },
+    { id: "c2", numero_inscricao: 2, processo_id: "p1", nome: "Beto Lima", data_nascimento: "2011-02-01", curso_id: "ENF", modalidade_codigo: "AMPLA_PUB", rede_origem: "publica", situacao_inscricao: "em_analise", notas: notas(8), data_recebimento_documentacao: "2026-12-02" },
+  ];
+  documentos = [
+    { id: "d1", candidato_id: "c1", tipo_id: "t1", situacao: "entregue" }, { id: "d2", candidato_id: "c1", tipo_id: "t2", situacao: "entregue" },
+    { id: "d3", candidato_id: "c2", tipo_id: "t1", situacao: "correcao", observacao: "rasura" }, { id: "d4", candidato_id: "c2", tipo_id: "t2", situacao: "pendente" },
+  ];
+});
+afterEach(() => cleanup());
+
+describe("página de Seleção", () => {
+  it("painel mostra indicadores", async () => {
+    renderPagina();
+    expect(await screen.findByText("Situação do processo")).toBeTruthy();
+    const card = screen.getByText("Aguardando correção").closest("button");
+    expect(within(card).getByText("1")).toBeTruthy();
+    expect(screen.getByText("Documentação completa").closest("button").textContent).toContain("1");
+  });
+
+  it("lista candidatos com filtros e abre o detalhe com explicação", async () => {
+    const user = userEvent.setup();
+    renderPagina("/app/selecao?aba=candidatos");
+    expect(await screen.findAllByText("Ana Souza")).toBeTruthy();
+    await user.type(screen.getByPlaceholderText(/Buscar por nome/), "beto");
+    expect(screen.queryAllByText("Ana Souza")).toHaveLength(0);
+    await user.click(screen.getAllByText("Beto Lima")[0]);
+    expect(await screen.findByText("Inscrição nº 2")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: /Documentos/ }));
+    expect(screen.getByText("rasura")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: /Histórico/ }));
+    expect(await screen.findByText("Diretor")).toBeTruthy();
+  });
+
+  it("cadastra uma inscrição em etapas, com aviso de duplicidade", async () => {
+    const user = userEvent.setup();
+    renderPagina("/app/selecao?aba=candidatos");
+    await user.click(await screen.findByRole("button", { name: /Nova inscrição/ }));
+    expect(await screen.findByRole("heading", { name: "Nova inscrição" })).toBeTruthy();
+    await user.type(screen.getByPlaceholderText("Como consta na certidão/RG"), "ANA SOUZA");
+    const nasc = document.querySelector('input[type="date"]');
+    await user.type(nasc, "2010-05-01");
+    expect(await screen.findByText(/Mesmo nome e data de nascimento/)).toBeTruthy();
+    await user.clear(screen.getByPlaceholderText("Como consta na certidão/RG"));
+    await user.type(screen.getByPlaceholderText("Como consta na certidão/RG"), "Carla Dias");
+    await user.type(within(document.body).getByLabelText(/Bairro/), "eucaliptos");
+    await user.click(screen.getByRole("button", { name: /Próximo/ }));
+
+    await user.selectOptions(screen.getByLabelText(/Curso pretendido/), "IA");
+    await user.click(screen.getByRole("button", { name: "Pública" }));
+    // bairro da região sugere a cota de residência
+    await user.click(await screen.findByText("Residência na Região — Rede Pública"));
+    await user.click(screen.getByRole("button", { name: /Próximo/ }));
+
+    await user.type(screen.getByLabelText("Língua Portuguesa 6º ano"), "9,5");
+    await user.type(screen.getByLabelText("Matemática 9º ano"), "8");
+    expect(screen.getByText("2/36")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Próximo/ }));
+
+    await user.click(screen.getByText("Documento de identificação"));
+    await user.click(screen.getByRole("button", { name: /Cadastrar inscrição/ }));
+    await waitFor(() => expect(service.criarCandidato).toHaveBeenCalled());
+    const enviado = service.criarCandidato.mock.calls.at(-1)[0].dados;
+    expect(enviado).toMatchObject({ nome: "Carla Dias", curso_id: "IA", modalidade_codigo: "BAIRRO_PUB", reside_regiao: true, rede_origem: "publica" });
+    expect(enviado.notas.LP["6"]).toBe(9.5);
+    expect(enviado.notas.ARTE["6"]).toBeNull();
+    await waitFor(() => expect(service.atualizarDocumento).toHaveBeenCalledWith("d-t1", { situacao: "entregue" }));
+  });
+
+  it("classificação mostra prévia por curso e exige ação para publicar", async () => {
+    const user = userEvent.setup();
+    renderPagina("/app/selecao?aba=classificacao");
+    expect(await screen.findByText("Prévia da classificação")).toBeTruthy();
+    expect(screen.getAllByText("Ana Souza").length).toBeGreaterThan(0);
+    // inscrição em análise não concorre
+    await user.click(screen.getByText(/fora da disputa/));
+    expect(screen.getByText(/Inscrição ainda em análise/)).toBeTruthy();
+    expect(screen.getByText("Nenhuma versão salva.")).toBeTruthy();
+  });
+
+  it("configuração exibe vagas do Anexo I", async () => {
+    renderPagina("/app/selecao?aba=configuracao");
+    expect(await screen.findByText("Cursos e vagas")).toBeTruthy();
+    expect(screen.getByLabelText("Vagas Enfermagem Ampla Concorrência — Rede Pública").value).toBe("24");
+  });
+});

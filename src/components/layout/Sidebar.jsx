@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { SidebarOptions as So } from '../ui/SidebarOptions'
-import { FaHome, FaExclamationCircle, FaPaste, FaCog, FaWrench, FaCalendarAlt, FaBullhorn, FaKey, FaShieldAlt, FaHistory, FaTools, FaChevronDown, FaUserCheck, FaCamera } from 'react-icons/fa'
+import { FaHome, FaExclamationCircle, FaPaste, FaCog, FaWrench, FaCalendarAlt, FaBullhorn, FaKey, FaShieldAlt, FaHistory, FaTools, FaChevronDown, FaUserCheck, FaCamera, FaUserGraduate } from 'react-icons/fa'
 import { useAuth } from '../../hooks/useAuth'
 import { SectionTitle } from '../ui/SectionTitle'
 import { useSchoolFeatures } from '../../hooks/useSchoolFeatures'
@@ -26,6 +26,7 @@ export const Sidebar = ({ open, setOpen }) => {
   const canSeeOccurrences = featuresLoading || hasFeature('ocorrencias')
   const canSeeHorarios = featuresLoading || hasFeature('horarios')
   const canSeeFrequencia = featuresLoading || hasFeature('frequencia')
+  const canSeeSelecao = canSeeManagement && !featuresLoading && hasFeature('selecao_ep')
   const isFrequenciaRoute = location.pathname.startsWith('/app/frequencia')
 
   useEffect(() => {
@@ -102,6 +103,10 @@ export const Sidebar = ({ open, setOpen }) => {
 
           {canSeeSchedules && canSeeHorarios && (
             <So to="/app/horarios" icon={FaCalendarAlt} text="Horários" onClick={handleClick} />
+          )}
+
+          {canSeeSelecao && (
+            <So to="/app/selecao" icon={FaUserGraduate} text="Seleção de Estudantes" onClick={handleClick} />
           )}
 
           {canSeeManagement && (

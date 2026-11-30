@@ -163,5 +163,20 @@ select pg_temp.ok((select observacoes = 'conferido' and count(*) over () = 1 fro
 set role authenticated;
 set request.jwt.claim.sub = '10000000-0000-0000-0000-000000000001';
 select pg_temp.ok((select count(*) = 1 from public.selecao_candidatos), 'super admin global lê qualquer escola');
+
+-- Exclusão de versão não publicada fica no histórico; exclusão do processo remove tudo em cascata
+insert into public.selecao_classificacoes (processo_id, escola_id, versao, motor_versao, regras, resultado)
+select processo_id, '00000000-0000-0000-0000-0000000000a1', 0, 'teste', '{}', '{}' from ctx;
+delete from public.selecao_classificacoes where not publicada;
+select pg_temp.ok((select count(*) = 1 from public.selecao_historico where entidade = 'selecao_classificacoes' and acao = 'delete'),
+  'exclusão de versão registrada no histórico');
+select pg_temp.esperar_erro($q$ delete from public.selecao_processos $q$, 'excluir processo com resultado publicado');
+reset role;
+delete from public.selecao_classificacoes; -- superusuário: limpa snapshot publicado para permitir excluir o processo de teste
+set role authenticated;
+set request.jwt.claim.sub = '10000000-0000-0000-0000-000000000002';
+delete from public.selecao_processos;
+select pg_temp.ok((select count(*) = 0 from public.selecao_candidatos) and (select count(*) = 0 from public.selecao_historico),
+  'excluir o processo remove candidatos, documentos e histórico');
 reset role;
 \echo 'TODOS OS TESTES DE BANCO DA SELEÇÃO PASSARAM'
