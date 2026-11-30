@@ -28,3 +28,22 @@ export function modalidadesCompativeis(modalidades, form) {
     return true;
   });
 }
+
+/** O bairro informado pertence à região da escola (comparação sem acentos/caixa). */
+export function bairroNaRegiao(bairro, bairrosRegiao = []) {
+  const alvo = normalizarNome(bairro);
+  return Boolean(alvo) && bairrosRegiao.some((b) => normalizarNome(b) === alvo);
+}
+
+/**
+ * Modalidade sugerida no cadastro: se o candidato reside na região da escola,
+ * a cota de residência da sua rede; caso contrário, a ampla concorrência da sua rede.
+ * (PCD e demais cotas continuam sendo escolha manual.)
+ */
+export function modalidadeSugerida(modalidades, form) {
+  if (!form?.rede_origem) return null;
+  const daRede = (m) => m.rede === form.rede_origem;
+  const cotaBairro = modalidades.find((m) => m.tipo === "cota" && m.exige_residencia_regiao && daRede(m));
+  if (form.reside_regiao && cotaBairro) return cotaBairro.codigo;
+  return modalidades.find((m) => m.tipo === "ampla" && daRede(m))?.codigo || null;
+}

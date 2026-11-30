@@ -10,8 +10,11 @@ import {
   salvarCurso, salvarModalidade, salvarTipoDocumento, salvarVagas,
 } from "../../services/selecaoService";
 import { notify } from "../../utils/notify";
+import { useSchool } from "../../hooks/useSchool";
+import { configDocumento } from "../../utils/selecao/pdfResultado";
 
 const listaTexto = (texto) => texto.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean);
+const listaLinhas = (texto) => String(texto || "").split("\n").map((t) => t.trim()).filter(Boolean);
 
 export function NovoProcesso({ escolaId, onCreated, onCancel }) {
   const ano = new Date().getFullYear() + 1;
@@ -73,6 +76,41 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
   const [excluir, setExcluir] = useState(false);
   const [confirmNome, setConfirmNome] = useState("");
   const [busy, setBusy] = useState(false);
+  const { school, schools, schoolId } = useSchool();
+  const escolaNome = (schools || []).find((e) => String(e.id) === String(schoolId))?.nome || school?.nome || "";
+  const [docPdf, setDocPdf] = useState(null);
+
+  useEffect(() => {
+    const c = configDocumento(processo, escolaNome);
+    setDocPdf({
+      ...c,
+      cabecalho: (c.cabecalho || []).join("\n"),
+      rodape: (c.rodape || []).join("\n"),
+      assinatura_linhas: (c.assinatura_linhas || []).join("\n"),
+    });
+  }, [processo, escolaNome]);
+
+  const salvarDocumento = () => run(async () => {
+    const atualizado = await atualizarProcesso(processo.id, {
+      regras: {
+        ...regras,
+        documento: {
+          cabecalho: listaLinhas(docPdf.cabecalho),
+          rodape: listaLinhas(docPdf.rodape),
+          escola_nome_completo: docPdf.escola_nome_completo.trim(),
+          diretor: docPdf.diretor.trim(),
+          cidade: docPdf.cidade.trim(),
+          assinatura_nome: docPdf.assinatura_nome.trim(),
+          assinatura_cargo: docPdf.assinatura_cargo.trim(),
+          assinatura_linhas: listaLinhas(docPdf.assinatura_linhas),
+          abertura: docPdf.abertura.trim(),
+          complemento: docPdf.complemento.trim(),
+          casas_decimais: Math.min(8, Math.max(2, Number(docPdf.casas_decimais) || 5)),
+        },
+      },
+    });
+    onProcessoAtualizado?.(atualizado);
+  }, "Modelo do documento salvo.");
 
   useEffect(() => {
     setMeta({
@@ -259,6 +297,32 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
           ))}
         </ul>
       </Section>
+
+      {docPdf && (
+        <Section
+          title="Documento do resultado (PDF)"
+          subtitle="Cabeçalho, texto de abertura e assinatura usados no PDF oficial do resultado."
+          actions={<Btn size="sm" onClick={salvarDocumento} disabled={busy}><FaSave /> Salvar modelo</Btn>}
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="Linhas do cabeçalho" hint="Uma por linha, abaixo do brasão."><Textarea rows={3} value={docPdf.cabecalho} onChange={(e) => setDocPdf({ ...docPdf, cabecalho: e.target.value })} /></Field>
+            <Field label="Linhas do rodapé" hint="Endereço e contato, uma por linha."><Textarea rows={3} value={docPdf.rodape} onChange={(e) => setDocPdf({ ...docPdf, rodape: e.target.value })} /></Field>
+            <Field label="Nome completo da escola"><Input value={docPdf.escola_nome_completo} onChange={(e) => setDocPdf({ ...docPdf, escola_nome_completo: e.target.value })} /></Field>
+            <Field label="Diretor(a) (no texto de abertura)"><Input value={docPdf.diretor} onChange={(e) => setDocPdf({ ...docPdf, diretor: e.target.value })} /></Field>
+            <Field label="Texto de abertura" className="md:col-span-2" hint="Use **texto** para negrito. Campos automáticos: {escola}, {diretor}, {edital}, {resultado}, {cursos}, {ano}.">
+              <Textarea rows={4} value={docPdf.abertura} onChange={(e) => setDocPdf({ ...docPdf, abertura: e.target.value })} />
+            </Field>
+            <Field label="Texto complementar (opcional)" className="md:col-span-2" hint="Ex.: orientação jurídica da SEDUC. Separe parágrafos com uma linha em branco; **texto** para negrito.">
+              <Textarea rows={4} value={docPdf.complemento} onChange={(e) => setDocPdf({ ...docPdf, complemento: e.target.value })} />
+            </Field>
+            <Field label="Cidade (local e data)"><Input value={docPdf.cidade} onChange={(e) => setDocPdf({ ...docPdf, cidade: e.target.value })} placeholder="Milagres – CE" /></Field>
+            <Field label="Casas decimais da média no PDF"><Input type="number" min={2} max={8} value={docPdf.casas_decimais} onChange={(e) => setDocPdf({ ...docPdf, casas_decimais: e.target.value })} /></Field>
+            <Field label="Assinatura — nome"><Input value={docPdf.assinatura_nome} onChange={(e) => setDocPdf({ ...docPdf, assinatura_nome: e.target.value })} /></Field>
+            <Field label="Assinatura — cargo"><Input value={docPdf.assinatura_cargo} onChange={(e) => setDocPdf({ ...docPdf, assinatura_cargo: e.target.value })} /></Field>
+            <Field label="Assinatura — linhas extras" className="md:col-span-2" hint="Ex.: D.O.E nº e data, matrícula. Uma por linha."><Textarea rows={2} value={docPdf.assinatura_linhas} onChange={(e) => setDocPdf({ ...docPdf, assinatura_linhas: e.target.value })} /></Field>
+          </div>
+        </Section>
+      )}
 
       <Section title="Zona de perigo">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

@@ -138,7 +138,10 @@ export function ClassificacaoSelecao({ dados, podeGerir = false, onAbrirCandidat
             <>
               {vendo && <Btn variant="secondary" size="sm" onClick={() => setVendo(null)}>Voltar à prévia</Btn>}
               <Btn variant="secondary" size="sm" disabled={exportando || !snapshotParaExport} onClick={() => onExportarResultado(snapshotParaExport, "excel")}><FaFileExcel className="text-green-700" /> Excel</Btn>
-              <Btn variant="secondary" size="sm" disabled={exportando || !snapshotParaExport} onClick={() => onExportarResultado(snapshotParaExport, "pdf")}><FaFilePdf className="text-red-600" /> PDF</Btn>
+              <Btn variant="secondary" size="sm" disabled={exportando || !snapshotParaExport} onClick={() => onExportarResultado(snapshotParaExport, "pdf")} title="Resultado de todos os cursos no modelo oficial"><FaFilePdf className="text-red-600" /> PDF</Btn>
+              {estrutura.cursos.length > 1 && (
+                <Btn variant="secondary" size="sm" disabled={exportando || !snapshotParaExport || !cursoId} onClick={() => onExportarResultado(snapshotParaExport, "pdf", cursoId)} title="Somente o curso selecionado"><FaFilePdf className="text-red-600" /> PDF do curso</Btn>
+              )}
               {!vendo && <Btn size="sm" onClick={() => setSalvarAberto(true)} disabled={!previa.resultado?.resumo?.concorrentes}><FaSave /> Salvar versão</Btn>}
             </>
           }

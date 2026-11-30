@@ -6,6 +6,7 @@
 import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { construirPdfResultadoOficial } from "./pdfResultado.js";
 import { COMPONENTES, ANOS, calcularMedias, formatarData, formatarMedia, mergeRegras, SITUACOES_INSCRICAO, SITUACOES_DOCUMENTACAO, SITUACOES_CLASSIFICACAO } from "./regras.js";
 
 const VERDE = "FF15803D";
@@ -249,54 +250,9 @@ function rodapePdf(doc, texto) {
   }
 }
 
-/** PDF do resultado: uma seção por curso e modalidade (classificados + classificáveis). */
-export function construirPdfResultado({ processo, snapshot, escolaNome, logo }) {
-  const regras = mergeRegras(snapshot?.regras || processo?.regras);
-  const casas = regras.casas_decimais_exibicao;
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const etapa = etapaLabel(snapshot);
-  cabecalhoPdf(doc, { titulo: `${processo?.nome || "Processo seletivo"} — Resultado`, subtitulo: etapa, escola: escolaNome, logo });
-  let y = 30;
-  if (!snapshot.publicada) {
-    doc.setTextColor(185, 28, 28);
-    doc.setFontSize(10);
-    doc.text("DOCUMENTO DE CONFERÊNCIA — RESULTADO AINDA NÃO PUBLICADO", 10, y);
-    doc.setTextColor(15, 23, 42);
-    y += 6;
-  }
-  for (const curso of snapshot.resultado.cursos) {
-    for (const m of curso.modalidades) {
-      if (!m.aprovados.length && !m.espera.length) continue;
-      if (y > 250) { doc.addPage(); y = 15; }
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.text(`${curso.curso} · ${m.nome}`, 10, y);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      const recebidas = m.vagas_recebidas.map((v) => `+${v.quantidade} de ${v.de}`).join(", ");
-      doc.text(`Vagas: ${m.vagas_total}${recebidas ? ` (${m.vagas_base} do edital ${recebidas})` : ""} · Classificados: ${m.preenchidas}`, 10, y + 4.5);
-      const corpo = [
-        ...m.aprovados.map((e) => [e.posicao, e.numero_inscricao, e.nome, formatarMedia(e.media, casas), "Classificado"]),
-        ...m.espera.map((e) => [e.posicao, e.numero_inscricao, e.nome, formatarMedia(e.media, casas), `Classificável (${e.posicao_espera}º)`]),
-      ];
-      autoTable(doc, {
-        startY: y + 7,
-        head: [["Pos.", "Insc.", "Nome", "Média", "Situação"]],
-        body: corpo,
-        theme: "grid",
-        styles: { fontSize: 8, cellPadding: 1.4 },
-        headStyles: { fillColor: [21, 128, 61] },
-        columnStyles: { 0: { cellWidth: 11, halign: "center" }, 1: { cellWidth: 13, halign: "center" }, 3: { cellWidth: 20, halign: "right" }, 4: { cellWidth: 34 } },
-        didParseCell: (data) => {
-          if (data.section === "body" && String(data.row.raw[4]).startsWith("Classificado")) data.cell.styles.fillColor = [220, 252, 231];
-        },
-        margin: { left: 10, right: 10 },
-      });
-      y = doc.lastAutoTable.finalY + 8;
-    }
-  }
-  rodapePdf(doc, `LogZélia · ${processo?.nome || ""} · classificação v${snapshot.versao ?? "—"} · motor ${snapshot.motor_versao || ""}`);
-  return doc;
+/** PDF do resultado no modelo oficial da escola (ver pdfResultado.js). */
+export function construirPdfResultado({ processo, snapshot, escolaNome, logo, cursoId }) {
+  return construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, cursoId });
 }
 
 /** Relatório de inscrições: situação de documentação e inscrição por candidato. */

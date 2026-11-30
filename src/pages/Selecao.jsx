@@ -110,14 +110,15 @@ export function Selecao() {
     }
   };
 
-  const exportarResultado = async (snapshot, formato) => {
+  const exportarResultado = async (snapshot, formato, cursoId) => {
     setExportando(true);
     try {
       const { construirPlanilhaResultado, construirPdfResultado, baixarWorkbook, slugArquivo } = await import("../utils/selecao/exportacao");
       const sufixo = snapshot.versao ? `v${snapshot.versao}${snapshot.publicada ? `-${snapshot.etapa}` : "-conferencia"}` : "previa";
-      const nome = slugArquivo(`${dados.estrutura.processo.nome}-resultado-${sufixo}`);
+      const cursoNome = cursoId ? dados.estrutura.cursos.find((c) => c.id === cursoId)?.nome : "";
+      const nome = slugArquivo(`${dados.estrutura.processo.nome}-resultado-${cursoNome ? `${cursoNome}-` : ""}${sufixo}`);
       if (formato === "excel") await baixarWorkbook(construirPlanilhaResultado({ processo: dados.estrutura.processo, snapshot }), `${nome}.xlsx`);
-      else construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo: await carregarLogo() }).save(`${nome}.pdf`);
+      else construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo: await carregarLogo(), cursoId }).save(`${nome}.pdf`);
     } catch (e) {
       console.error(e);
       notify.error("Não foi possível gerar o arquivo.");

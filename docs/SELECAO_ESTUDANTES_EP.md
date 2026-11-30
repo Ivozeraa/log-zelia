@@ -40,6 +40,30 @@ Quem pode cadastrar uma conta de Secretaria:
 
 As modalidades, as vagas, a ordem de preenchimento e os destinos são configuráveis por processo (aba *Configuração*). A aba bloqueia configurações inválidas, por exemplo remanejar uma vaga para uma modalidade que já foi preenchida.
 
+### Cadastro: modalidade sugerida pelo bairro
+
+Quando o bairro informado está na lista de bairros da região, a cota de residência da rede do candidato já vem selecionada. Os bairros ficam em *Configuração → Bairros da região*, e a comparação ignora acentos e maiúsculas. Quando o bairro está fora da região, vem selecionada a ampla concorrência da rede. A equipe pode escolher outra modalidade, por exemplo PCD, e a escolha manual é mantida.
+
+### Conversão de disciplinas do histórico (item 5.1 d)
+
+Na etapa de notas, a opção *"O histórico tem disciplinas diferentes da BNCC"* permite lançar cada disciplina do histórico (Redação, Literatura Brasileira, Física, Química, Biologia, Geometria ou outra) e escolher em qual componente ela conta. Para os casos do edital, o componente já vem sugerido.
+
+**Regra de combinação aplicada (precisa ser validada pela comissão):** em cada ano, a nota do componente é a média aritmética de todas as notas que contam para ele, arredondada para 2 casas decimais. Entram na média a nota do próprio componente (se houver) e as notas das disciplinas convertidas. Exemplo: Física 9 e Química 8 no 8º ano resultam em Ciências 8,5.
+
+As disciplinas originais ficam guardadas em `selecao_candidatos.notas_historico`, para auditoria e para reedição. A coluna `notas` guarda as notas finais usadas na classificação.
+
+### PDF oficial do resultado
+
+O PDF segue o modelo `RESULTADO-FINAL-SELECAO-ANA-ZELIA-2026.pdf`:
+- **Em todas as páginas:** cabeçalho com o brasão e as linhas institucionais, e rodapé com o endereço.
+- **Para cada curso:** texto de abertura e quadro-resumo (vagas, inscritos e selecionados por categoria).
+- **Para cada categoria:** faixa na cor do curso, *CANDIDATOS CLASSIFICADOS* e *CANDIDATOS CLASSIFICÁVEIS - LISTA DE ESPERA*. A numeração da lista de espera continua a dos classificados. As colunas de candidato, média (5 casas) e data de nascimento são coloridas. Categoria sem inscritos mostra "SEM INSCRIÇÕES".
+- **No final:** local, data por extenso e assinatura.
+- **Versões não publicadas:** saem com a marca d'água "PRÉVIA — NÃO PUBLICADO".
+- **Textos editáveis:** cabeçalho, rodapé, texto de abertura (aceita `**negrito**` e os campos automáticos `{escola}`, `{diretor}`, `{edital}`, `{resultado}`, `{cursos}` e `{ano}`), texto complementar e assinatura ficam em *Configuração → Documento do resultado (PDF)*.
+- **Cores dos cursos:** Administração/Comércio em azul, Eletrotécnica em laranja, Enfermagem em verde, Informática/Inteligência Artificial em vinho.
+- **Exportação:** a aba Classificação gera o PDF com todos os cursos ou só com o curso selecionado.
+
 ### Validação com a planilha
 
 O teste `src/utils/selecao/__tests__/planilha.test.js` usa os 112 candidatos da planilha de Enfermagem 2026. Os dados estão **anonimizados**: códigos no lugar dos nomes e datas deslocadas. Os resultados:
@@ -51,7 +75,8 @@ O teste `src/utils/selecao/__tests__/planilha.test.js` usa os 112 candidatos da 
 
 Migrations:
 - `supabase/migrations/20261130221327_create_selecao_estudantes_ep.sql`: cria o módulo;
-- `supabase/migrations/20261130221354_add_secretaria_role.sql`: adiciona o perfil Secretaria e separa as permissões de *operar* e *gerir*.
+- `supabase/migrations/20261130221354_add_secretaria_role.sql`: adiciona o perfil Secretaria e separa as permissões de *operar* e *gerir*;
+- `supabase/migrations/20261130224359_add_notas_historico_selecao.sql`: adiciona a coluna `notas_historico`, com as disciplinas convertidas do histórico.
 
 | Tabela | Conteúdo |
 |---|---|
@@ -125,5 +150,6 @@ PGHOST=localhost PGUSER=postgres npm run test:db   # RLS, isolamento entre escol
 
 1. O desempate pela idade muda 3 posições em relação à planilha de 2026 (ver acima).
 2. A ordem "cotas primeiro" faz com que um cotista bem colocado ocupe a vaga de cota, e não a da ampla.
-3. A planilha de 2026 publicou 32 vagas na Ampla Pública de Enfermagem. Com as regras configuradas e os dados daquela planilha, o sistema chega a 30 (24 do edital + 1 sobra de PCD + 5 sobras de Bairro Pública). A diferença vem do remanejamento manual feito na época.
+3. A planilha de 2026 publicou 32 vagas na Ampla Pública de Enfermagem, mas o resultado final oficial de 2026 classificou 30. O sistema chega exatamente a 30 (24 do edital + 1 sobra de PCD + 5 sobras de Bairro Pública).
+5. A regra de combinação da conversão de disciplinas (média de todas as notas que contam para o componente) precisa ser validada pela comissão.
 4. Quando o empate persiste depois de todos os critérios, a decisão é da comissão. O sistema apenas sinaliza o caso.

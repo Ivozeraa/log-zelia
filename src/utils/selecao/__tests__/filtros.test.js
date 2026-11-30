@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtrarCandidatos, FILTROS_VAZIOS, modalidadesCompativeis } from "../filtros.js";
+import { bairroNaRegiao, filtrarCandidatos, FILTROS_VAZIOS, modalidadeSugerida, modalidadesCompativeis } from "../filtros.js";
 import { MODALIDADES_PADRAO } from "../padrao.js";
 
 const cs = [
@@ -37,5 +37,25 @@ describe("modalidades compatíveis no cadastro", () => {
   });
   it("residente na região da rede pública", () => {
     expect(cods({ rede_origem: "publica", reside_regiao: true })).toEqual(["BAIRRO_PUB", "AMPLA_PUB"]);
+  });
+});
+
+describe("modalidade sugerida pelo bairro", () => {
+  const sug = (form) => modalidadeSugerida(MODALIDADES_PADRAO, form);
+  it("bairro da região → cota de residência da rede", () => {
+    expect(sug({ rede_origem: "publica", reside_regiao: true })).toBe("BAIRRO_PUB");
+    expect(sug({ rede_origem: "privada", reside_regiao: true })).toBe("BAIRRO_PRIV");
+  });
+  it("fora da região → ampla da rede", () => {
+    expect(sug({ rede_origem: "publica", reside_regiao: false })).toBe("AMPLA_PUB");
+    expect(sug({ rede_origem: "privada" })).toBe("AMPLA_PRIV");
+  });
+  it("sem rede, sem sugestão", () => {
+    expect(sug({ reside_regiao: true })).toBeNull();
+  });
+  it("compara bairro sem acento e sem caixa", () => {
+    expect(bairroNaRegiao("casa propria", ["Eucaliptos", "Casa Própria"])).toBe(true);
+    expect(bairroNaRegiao("  EUCALIPTOS ", ["Eucaliptos"])).toBe(true);
+    expect(bairroNaRegiao("Centro", ["Eucaliptos"])).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ const CAMPOS_CANDIDATO = [
   "curso_id", "modalidade_codigo", "nome", "nome_social", "data_nascimento", "cpf",
   "documento_identificacao", "sexo", "responsavel_nome", "responsavel_telefone", "telefone",
   "email", "endereco", "bairro", "municipio", "escola_origem", "rede_origem", "reside_regiao",
-  "pcd", "pcd_tipo", "cursando_9_ano", "notas", "data_recebimento_documentacao",
+  "pcd", "pcd_tipo", "cursando_9_ano", "notas", "notas_historico", "data_recebimento_documentacao",
   "situacao_inscricao", "motivo_situacao", "observacoes",
 ];
 

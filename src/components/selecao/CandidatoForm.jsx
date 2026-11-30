@@ -5,7 +5,9 @@ import { Badge, Btn, Field, Input, Select, Textarea } from "./ui";
 import { COMPONENTES, ANOS, calcularMedias, formatarMedia, mergeRegras, notaValida, parseNota } from "../../utils/selecao/regras";
 import { cpfValido, encontrarDuplicados, MOTIVOS_DUPLICIDADE, normalizarNome, somenteDigitos } from "../../utils/selecao/duplicidade";
 import { tiposAplicaveis } from "../../utils/selecao/documentos";
-import { modalidadesCompativeis } from "../../utils/selecao/filtros";
+import { bairroNaRegiao, modalidadeSugerida, modalidadesCompativeis } from "../../utils/selecao/filtros";
+import { aplicarConversao, disciplinasValidas, errosConversao } from "../../utils/selecao/conversao";
+import { NotasHistorico } from "./NotasHistorico";
 import { atualizarCandidato, atualizarDocumento, criarCandidato, listarDocumentosDoProcesso } from "../../services/selecaoService";
 import { notify } from "../../utils/notify";
 
@@ -22,6 +24,7 @@ const vazio = (estrutura) => ({
   curso_id: estrutura?.cursos?.length === 1 ? estrutura.cursos[0].id : "",
   modalidade_codigo: "", escola_origem: "", rede_origem: "", reside_regiao: false, pcd: false, pcd_tipo: "",
   cursando_9_ano: false, notas: {}, data_recebimento_documentacao: hoje(), observacoes: "",
+  usarConversao: false, disciplinas: [],
 });
 
 const TIPOS_PCD = [
@@ -47,6 +50,7 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
   const [docsIniciais, setDocsIniciais] = useState({});
   const [saving, setSaving] = useState(false);
   const [tentouAvancar, setTentouAvancar] = useState(false);
+  const [modalidadeManual, setModalidadeManual] = useState(false);
   const regras = mergeRegras(estrutura?.processo?.regras);
 
   useEffect(() => {
@@ -54,7 +58,22 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
     setEtapa(0);
     setTentouAvancar(false);
     setDocsIniciais({});
-    setForm(candidato ? { ...vazio(estrutura), ...Object.fromEntries(Object.entries(candidato).map(([k, v]) => [k, v ?? (typeof vazio(estrutura)[k] === "boolean" ? false : "")])), cpf: formatarCpf(candidato.cpf || "") } : vazio(estrutura));
+    setModalidadeManual(Boolean(candidato));
+    if (!candidato) {
+      setForm(vazio(estrutura));
+    } else {
+      const base = vazio(estrutura);
+      const hist = candidato.notas_historico || {};
+      const comConversao = Boolean(hist.base && hist.disciplinas?.length);
+      setForm({
+        ...base,
+        ...Object.fromEntries(Object.entries(candidato).map(([k, v]) => [k, v ?? (typeof base[k] === "boolean" ? false : "")])),
+        cpf: formatarCpf(candidato.cpf || ""),
+        notas: comConversao ? hist.base : candidato.notas || {},
+        usarConversao: comConversao,
+        disciplinas: comConversao ? hist.disciplinas : [],
+      });
+    }
   }, [open, candidato, estrutura]);
 
   const set = (campo) => (e) => {
@@ -63,19 +82,27 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
   };
 
   // Bairro da região → sugere residência na região
-  const bairrosRegiao = useMemo(() => (regras.bairros_regiao || []).map(normalizarNome), [regras.bairros_regiao]);
+  const bairrosRegiao = regras.bairros_regiao;
   useEffect(() => {
-    if (!form.bairro || editando) return;
-    const naRegiao = bairrosRegiao.includes(normalizarNome(form.bairro));
+    if (editando) return;
+    const naRegiao = bairroNaRegiao(form.bairro, bairrosRegiao || []);
     setForm((f) => (f.reside_regiao === naRegiao ? f : { ...f, reside_regiao: naRegiao }));
   }, [form.bairro, bairrosRegiao, editando]);
 
   const compativeis = useMemo(() => modalidadesCompativeis(estrutura?.modalidades || [], form), [estrutura, form]);
+  const sugerida = useMemo(() => modalidadeSugerida(estrutura?.modalidades || [], form), [estrutura, form]);
+
+  // Pré-seleciona a modalidade pelo bairro (cota de residência ou ampla da rede),
+  // até que a equipe escolha outra manualmente.
   useEffect(() => {
-    if (form.modalidade_codigo && !compativeis.some((m) => m.codigo === form.modalidade_codigo)) {
-      setForm((f) => ({ ...f, modalidade_codigo: "" }));
-    }
-  }, [compativeis, form.modalidade_codigo]);
+    setForm((f) => {
+      const atualCompativel = compativeis.some((m) => m.codigo === f.modalidade_codigo);
+      if (modalidadeManual && atualCompativel) return f;
+      const proxima = sugerida && compativeis.some((m) => m.codigo === sugerida) ? sugerida : "";
+      return f.modalidade_codigo === proxima ? f : { ...f, modalidade_codigo: proxima };
+    });
+    if (modalidadeManual && !compativeis.some((m) => m.codigo === form.modalidade_codigo)) setModalidadeManual(false);
+  }, [compativeis, sugerida, modalidadeManual, form.modalidade_codigo]);
 
   const duplicados = useMemo(
     () => (form.nome.length >= 5 || somenteDigitos(form.cpf).length === 11 ? encontrarDuplicados({ ...form, id: candidato?.id }, candidatos) : []),
@@ -83,7 +110,12 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
   );
   const bloqueioDuplicado = duplicados.some((d) => d.bloqueante);
 
-  const calc = useMemo(() => calcularMedias(form.notas, regras), [form.notas, regras]);
+  const conversao = useMemo(
+    () => (form.usarConversao ? aplicarConversao(form.notas, form.disciplinas, regras.anos) : { notas: form.notas, detalhes: {} }),
+    [form.usarConversao, form.notas, form.disciplinas, regras.anos],
+  );
+  const calc = useMemo(() => calcularMedias(conversao.notas, regras), [conversao.notas, regras]);
+  const errosDaConversao = useMemo(() => (form.usarConversao ? errosConversao(form.disciplinas) : []), [form.usarConversao, form.disciplinas]);
   const notasInvalidas = useMemo(() => {
     const erros = [];
     for (const comp of Object.keys(form.notas || {})) for (const ano of Object.keys(form.notas[comp] || {})) if (!notaValida(form.notas[comp][ano])) erros.push(`${comp}-${ano}`);
@@ -107,8 +139,9 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
       if (!form.data_recebimento_documentacao) e.data_recebimento_documentacao = "Informe a data.";
     }
     if (etapa === 2 && notasInvalidas.length) e.notas = "Há notas fora do intervalo 0 a 10.";
+    if (etapa === 2 && errosDaConversao.length) e.conversao = errosDaConversao[0];
     return e;
-  }, [etapa, form, bloqueioDuplicado, notasInvalidas]);
+  }, [etapa, form, bloqueioDuplicado, notasInvalidas, errosDaConversao]);
 
   const avancar = () => {
     setTentouAvancar(true);
@@ -118,15 +151,14 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
   };
 
   const setNota = (comp, ano, valor) => {
-    const limpo = valor.replace(/[^0-9.,]/g, "").slice(0, 5);
-    setForm((f) => ({ ...f, notas: { ...f.notas, [comp]: { ...(f.notas?.[comp] || {}), [String(ano)]: limpo } } }));
+    setForm((f) => ({ ...f, notas: { ...f.notas, [comp]: { ...(f.notas?.[comp] || {}), [String(ano)]: valor } } }));
   };
 
-  const notasParaSalvar = () => {
+  const normalizarNotas = (fonte) => {
     const out = {};
     for (const comp of regras.componentes) {
       out[comp] = {};
-      for (const ano of regras.anos) out[comp][String(ano)] = parseNota(form.notas?.[comp]?.[String(ano)]);
+      for (const ano of regras.anos) out[comp][String(ano)] = parseNota(fonte?.[comp]?.[String(ano)]);
     }
     return out;
   };
@@ -136,8 +168,16 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
   const salvar = async () => {
     setSaving(true);
     try {
-      const dados = { ...form, cpf: somenteDigitos(form.cpf) || null, notas: notasParaSalvar() };
+      const validas = form.usarConversao ? disciplinasValidas(form.disciplinas) : [];
+      const dados = {
+        ...form,
+        cpf: somenteDigitos(form.cpf) || null,
+        notas: normalizarNotas(conversao.notas),
+        notas_historico: validas.length ? { base: normalizarNotas(form.notas), disciplinas: validas } : {},
+      };
       delete dados.id;
+      delete dados.usarConversao;
+      delete dados.disciplinas;
       const salvo = editando
         ? await atualizarCandidato(candidato.id, dados)
         : await criarCandidato({ processoId: estrutura.processo.id, escolaId: estrutura.processo.escola_id, dados });
@@ -270,11 +310,14 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
                 Ainda cursando o 9º ano (notas até o último bimestre)
               </label>
             </div>
-            <Field group label="Modalidade de concorrência" required error={erro("modalidade_codigo")} className="sm:col-span-2" hint={!form.rede_origem ? "Informe a rede de origem para ver as modalidades." : "Só aparecem as modalidades compatíveis com a rede, residência e PCD informados."}>
+            <Field group label="Modalidade de concorrência" required error={erro("modalidade_codigo")} className="sm:col-span-2" hint={!form.rede_origem ? "Informe a rede de origem para ver as modalidades." : form.reside_regiao ? "Bairro da região: a cota de residência foi selecionada. Você pode escolher outra." : "Bairro fora da região: a ampla concorrência foi selecionada. Você pode escolher outra."}>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {compativeis.map((m) => (
-                  <button key={m.codigo} type="button" onClick={() => set("modalidade_codigo")(m.codigo)} className={`flex flex-col items-start rounded-xl border p-3 text-left text-sm transition ${form.modalidade_codigo === m.codigo ? "border-green-600 bg-green-50 ring-2 ring-green-600/20 dark:bg-green-950/40" : "border-slate-200 hover:border-green-400 dark:border-slate-700"}`}>
-                    <span className="font-semibold text-slate-900 dark:text-white">{m.nome}</span>
+                  <button key={m.codigo} type="button" onClick={() => { setModalidadeManual(m.codigo !== sugerida); set("modalidade_codigo")(m.codigo); }} className={`flex flex-col items-start rounded-xl border p-3 text-left text-sm transition ${form.modalidade_codigo === m.codigo ? "border-green-600 bg-green-50 ring-2 ring-green-600/20 dark:bg-green-950/40" : "border-slate-200 hover:border-green-400 dark:border-slate-700"}`}>
+                    <span className="flex w-full items-start justify-between gap-2">
+                      <span className="font-semibold text-slate-900 dark:text-white">{m.nome}</span>
+                      {m.codigo === sugerida && <Badge tone="green">{form.reside_regiao ? "Pelo bairro" : "Sugerida"}</Badge>}
+                    </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400">{m.tipo === "cota" ? "Cota — se não for selecionado, disputa a ampla" : "Ampla concorrência"}</span>
                   </button>
                 ))}
@@ -284,51 +327,22 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
         )}
 
         {etapa === 2 && (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">
-              <span className="text-slate-600 dark:text-slate-300">Notas lançadas: <strong>{calc.quantidade}/{calc.totalEsperado}</strong></span>
-              <span className="text-slate-600 dark:text-slate-300">Média geral: <strong className="text-lg text-green-700 dark:text-green-400">{formatarMedia(calc.media, regras.casas_decimais_exibicao)}</strong></span>
-            </div>
-            {tentouAvancar && errosEtapa.notas && <p className="text-sm text-red-600">{errosEtapa.notas}</p>}
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-              <table className="w-full min-w-[460px] text-sm">
-                <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Componente</th>
-                    {regras.anos.map((a) => <th key={a} className="w-20 px-1 py-2 text-center">{a}º ano</th>)}
-                    <th className="w-16 px-2 py-2 text-right">Média</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPONENTES.filter((c) => regras.componentes.includes(c.codigo)).map((comp) => (
-                    <tr key={comp.codigo} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="px-3 py-1.5 font-medium text-slate-700 dark:text-slate-200">{comp.nome}</td>
-                      {(regras.anos || ANOS).map((ano) => {
-                        const v = form.notas?.[comp.codigo]?.[String(ano)] ?? "";
-                        const invalida = !notaValida(v);
-                        return (
-                          <td key={ano} className="px-1 py-1">
-                            <input
-                              inputMode="decimal"
-                              aria-label={`${comp.nome} ${ano}º ano`}
-                              value={v === null ? "" : String(v).replace(".", ",")}
-                              onChange={(e) => setNota(comp.codigo, ano, e.target.value)}
-                              placeholder="—"
-                              className={`h-10 w-full rounded-lg border bg-white text-center tabular-nums outline-none focus:ring-2 dark:bg-slate-950 dark:text-white ${invalida ? "border-red-400 focus:ring-red-500/30" : "border-slate-300 focus:border-green-600 focus:ring-green-600/20 dark:border-slate-700"}`}
-                            />
-                          </td>
-                        );
-                      })}
-                      <td className="px-2 text-right tabular-nums text-slate-500">{formatarMedia(calc.porComponente[comp.codigo]?.media, 2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Deixe em branco o ano sem nota no histórico: a média usa apenas as notas lançadas (item 7.3). Conversões do item 5.1 d: Redação e Literatura → Língua Portuguesa; Física, Química e Biologia → Ciências; Geometria → Matemática.
-            </p>
-          </div>
+          <>
+            {tentouAvancar && (errosEtapa.notas || errosEtapa.conversao) && (
+              <p className="text-sm text-red-600">{errosEtapa.notas || errosEtapa.conversao}</p>
+            )}
+            <NotasHistorico
+              regras={regras}
+              notas={form.notas}
+              onNota={setNota}
+              usarConversao={form.usarConversao}
+              onUsarConversao={(v) => setForm((f) => ({ ...f, usarConversao: v }))}
+              disciplinas={form.disciplinas}
+              onDisciplinas={(lista) => setForm((f) => ({ ...f, disciplinas: lista }))}
+              conversao={conversao}
+              calc={calc}
+            />
+          </>
         )}
 
         {etapa === 3 && (

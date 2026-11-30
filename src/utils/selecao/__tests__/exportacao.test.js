@@ -65,3 +65,35 @@ describe("exportação PDF", () => {
     expect(slugArquivo("Seleção 2027 — Enfermagem")).toBe("selecao-2027-enfermagem");
   });
 });
+
+describe("PDF oficial do resultado (modelo da escola)", () => {
+  it("segue o modelo: cabeçalho, quadro-resumo, categorias, lista de espera contínua e assinatura", async () => {
+    const { construirPdfResultadoOficial } = await import("../pdfResultado.js");
+    const snap = { ...snapshot, etapa: "final", publicada: true, publicada_em: "2026-12-21T12:00:00Z" };
+    const doc = construirPdfResultadoOficial({ processo: { ...processo, ano_letivo: 2027, edital_numero: "04/2026" }, snapshot: snap, escolaNome: "EEEP IRMÃ ANA ZELIA DA FONSECA" });
+    const texto = [];
+    for (let i = 1; i <= doc.getNumberOfPages(); i += 1) {
+      doc.setPage(i);
+      const ops = doc.internal.pages[i].join("\n");
+      texto.push(ops);
+    }
+    const tudo = texto.join("\n");
+    expect(tudo).toContain("INEP: 23238194");
+    expect(tudo).toContain("CURSO TÉCNICO EM ENFERMAGEM");
+    expect(tudo).toContain("CATEGORIA: REDE PÚBLICA AMPLA CONCORRÊNCIA");
+    expect(tudo).toContain("CANDIDATOS CLASSIFICÁVEIS - LISTA DE ESPERA");
+    expect(tudo).toContain("Diretor Escolar");
+    expect(tudo).toMatch(/Resultado/);
+    expect(tudo).not.toContain("NÃO PUBLICADO");
+    // lista de espera continua a numeração (30 classificados na Ampla Pública → começa em 31)
+    expect(tudo).toMatch(/\(31\) Tj/);
+  });
+
+  it("prévia leva marca d'água e só o curso pedido", async () => {
+    const { construirPdfResultadoOficial } = await import("../pdfResultado.js");
+    const doc = construirPdfResultadoOficial({ processo, snapshot, escolaNome: "Outra Escola", cursoId: "ENF" });
+    const tudo = Array.from({ length: doc.getNumberOfPages() }, (_, i) => doc.internal.pages[i + 1].join("\n")).join("\n");
+    expect(tudo).toContain("NÃO PUBLICADO");
+    expect(tudo).toContain("Outra Escola");
+  });
+});

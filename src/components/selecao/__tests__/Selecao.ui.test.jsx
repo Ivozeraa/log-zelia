@@ -110,13 +110,23 @@ describe("página de Seleção", () => {
 
     await user.selectOptions(screen.getByLabelText(/Curso pretendido/), "IA");
     await user.click(screen.getByRole("button", { name: "Pública" }));
-    // bairro da região sugere a cota de residência
-    await user.click(await screen.findByText("Residência na Região — Rede Pública"));
+    // bairro da região já seleciona a cota de residência
+    const cota = (await screen.findByText("Residência na Região — Rede Pública")).closest("button");
+    expect(cota.className).toContain("border-green-600");
+    expect(within(cota).getByText("Pelo bairro")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Próximo/ }));
 
     await user.type(screen.getByLabelText("Língua Portuguesa 6º ano"), "9,5");
     await user.type(screen.getByLabelText("Matemática 9º ano"), "8");
     expect(screen.getByText("2/36")).toBeTruthy();
+    // histórico com Física e Química: conta como Ciências
+    await user.click(screen.getByText(/O histórico tem disciplinas diferentes da BNCC/));
+    await user.click(screen.getByRole("button", { name: "+ Física" }));
+    await user.click(screen.getByRole("button", { name: "+ Química" }));
+    await user.type(screen.getByLabelText("Física 8º ano"), "9");
+    await user.type(screen.getByLabelText("Química 8º ano"), "8");
+    expect(screen.getByText("3/36")).toBeTruthy();
+    expect(screen.getByText("→ 8,5")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Próximo/ }));
 
     await user.click(screen.getByText("Documento de identificação"));
@@ -126,6 +136,9 @@ describe("página de Seleção", () => {
     expect(enviado).toMatchObject({ nome: "Carla Dias", curso_id: "IA", modalidade_codigo: "BAIRRO_PUB", reside_regiao: true, rede_origem: "publica" });
     expect(enviado.notas.LP["6"]).toBe(9.5);
     expect(enviado.notas.ARTE["6"]).toBeNull();
+    expect(enviado.notas.CIE["8"]).toBe(8.5);
+    expect(enviado.notas_historico.disciplinas.map((d) => d.nome)).toEqual(["Física", "Química"]);
+    expect(enviado.notas_historico.base.CIE["8"]).toBeNull();
     await waitFor(() => expect(service.atualizarDocumento).toHaveBeenCalledWith("d-t1", { situacao: "entregue" }));
   });
 

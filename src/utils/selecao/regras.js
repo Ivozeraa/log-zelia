@@ -8,7 +8,7 @@ export const MOTOR_VERSAO = "selecao-ep-1.0.0";
 export const COMPONENTES = [
   { codigo: "LP", nome: "Língua Portuguesa", curto: "LP" },
   { codigo: "ARTE", nome: "Arte", curto: "Arte" },
-  { codigo: "EF", nome: "Educação Física", curto: "Ed. Fís." },
+  { codigo: "EF", nome: "Educação Física", curto: "Ed. F." },
   { codigo: "LE", nome: "Língua Inglesa", curto: "Inglês" },
   { codigo: "GEO", nome: "Geografia", curto: "Geo" },
   { codigo: "HIST", nome: "História", curto: "Hist" },
