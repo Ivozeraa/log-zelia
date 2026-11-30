@@ -16,7 +16,7 @@ Gerencia o processo seletivo de ingresso na 1ª série da EEEP: inscrições pro
 | Criar e configurar o processo (cursos, vagas, cotas, documentos) | ✓ | — |
 | Publicar resultado; excluir versões; excluir o processo | ✓ | — |
 
-A Secretaria (`role_id = 5`, migration `20261130200000_add_secretaria_role.sql`) não recebe nenhuma permissão nova nos outros módulos: as funções `can_manage_school` e `horario_tem_acesso` continuam restritas aos perfis 1 a 3. No menu, ela vê só a Seleção de Estudantes, o Suporte e as Configurações. Ao entrar no sistema, vai direto para o módulo. As rotas de Advertências, Frequência e Horários ficam bloqueadas para ela.
+A Secretaria (`role_id = 5`, migration `20261130221354_add_secretaria_role.sql`) não recebe nenhuma permissão nova nos outros módulos: as funções `can_manage_school` e `horario_tem_acesso` continuam restritas aos perfis 1 a 3. No menu, ela vê só a Seleção de Estudantes, o Suporte e as Configurações. Ao entrar no sistema, vai direto para o módulo. As rotas de Advertências, Frequência e Horários ficam bloqueadas para ela.
 
 Quem pode cadastrar uma conta de Secretaria:
 - o **Super Admin**, em *Administração → Escolas* ou *Gestão*;
@@ -50,8 +50,8 @@ O teste `src/utils/selecao/__tests__/planilha.test.js` usa os 112 candidatos da 
 ## Banco de dados
 
 Migrations:
-- `supabase/migrations/20261130190000_create_selecao_estudantes_ep.sql`: cria o módulo;
-- `supabase/migrations/20261130200000_add_secretaria_role.sql`: adiciona o perfil Secretaria e separa as permissões de *operar* e *gerir*.
+- `supabase/migrations/20261130221327_create_selecao_estudantes_ep.sql`: cria o módulo;
+- `supabase/migrations/20261130221354_add_secretaria_role.sql`: adiciona o perfil Secretaria e separa as permissões de *operar* e *gerir*.
 
 | Tabela | Conteúdo |
 |---|---|
