@@ -191,7 +191,7 @@ function listaCursos(nomes) {
 // Documento
 // ---------------------------------------------------------------------------
 
-const PAGINA = { largura: 210, altura: 297, margem: 12, topo: 40, base: 26 };
+const PAGINA = { largura: 210, altura: 297, margem: 12, topo: 42, base: 26 };
 
 function cabecalhoRodape(doc, cfg, logo, logoDireita) {
   const { largura, altura, margem } = PAGINA;
@@ -202,8 +202,10 @@ function cabecalhoRodape(doc, cfg, logo, logoDireita) {
   let logoDireitaOk = false;
   if (logoDireita) {
     try {
-      const w = 37;
-      doc.addImage(logoDireita, "PNG", largura - margem - w, 5, w, w * (220 / 666));
+      // Mesmo recuo lateral e mesmo centro vertical do brasão da escola (y 5–27).
+      const w = 34;
+      const h = w * (220 / 666);
+      doc.addImage(logoDireita, "PNG", largura - margem - 2 - w, 16 - h / 2, w, h);
       logoDireitaOk = true;
     } catch { /* usa o texto */ }
   }
@@ -221,10 +223,10 @@ function cabecalhoRodape(doc, cfg, logo, logoDireita) {
   doc.setTextColor(0, 0, 0);
   doc.setFont("times", "bold");
   doc.setFontSize(10.5);
-  (cfg.cabecalho || []).filter(Boolean).forEach((l, i) => doc.text(l, largura / 2, 22 + i * 4.3, { align: "center" }));
+  (cfg.cabecalho || []).filter(Boolean).forEach((l, i) => doc.text(l, largura / 2, 24.5 + i * 4.3, { align: "center" }));
   doc.setLineWidth(0.3);
   doc.setDrawColor(0, 0, 0);
-  doc.line(margem, 35, largura - margem, 35);
+  doc.line(margem, 37.5, largura - margem, 37.5);
 
   const rodape = (cfg.rodape || []).filter(Boolean);
   doc.line(margem, altura - 22, largura - margem, altura - 22);
