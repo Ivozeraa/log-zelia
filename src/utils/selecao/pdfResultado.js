@@ -193,20 +193,30 @@ function listaCursos(nomes) {
 
 const PAGINA = { largura: 210, altura: 297, margem: 12, topo: 40, base: 26 };
 
-function cabecalhoRodape(doc, cfg, logo) {
+function cabecalhoRodape(doc, cfg, logo, logoDireita) {
   const { largura, altura, margem } = PAGINA;
   if (logo) {
     try { doc.addImage(logo, "PNG", margem + 2, 5, 22, 22); } catch { /* sem logo */ }
   }
-  // Identificação do governo (texto) no canto direito
-  doc.setTextColor(60, 60, 60);
-  doc.setFont("times", "bold");
-  doc.setFontSize(9.5);
-  doc.text("GOVERNO DO", largura - margem, 9, { align: "right" });
-  doc.text("ESTADO DO CEARÁ", largura - margem, 13, { align: "right" });
-  doc.setFont("times", "italic");
-  doc.setFontSize(7.5);
-  doc.text("Secretaria da Educação", largura - margem, 16.5, { align: "right" });
+  // Logo da SEDUC/Governo do Ceará no canto direito (proporção 666×220); sem imagem, usa texto.
+  let logoDireitaOk = false;
+  if (logoDireita) {
+    try {
+      const w = 37;
+      doc.addImage(logoDireita, "PNG", largura - margem - w, 5, w, w * (220 / 666));
+      logoDireitaOk = true;
+    } catch { /* usa o texto */ }
+  }
+  if (!logoDireitaOk) {
+    doc.setTextColor(60, 60, 60);
+    doc.setFont("times", "bold");
+    doc.setFontSize(9.5);
+    doc.text("GOVERNO DO", largura - margem, 9, { align: "right" });
+    doc.text("ESTADO DO CEARÁ", largura - margem, 13, { align: "right" });
+    doc.setFont("times", "italic");
+    doc.setFontSize(7.5);
+    doc.text("Secretaria da Educação", largura - margem, 16.5, { align: "right" });
+  }
 
   doc.setTextColor(0, 0, 0);
   doc.setFont("times", "bold");
@@ -304,10 +314,11 @@ function garantirEspaco(doc, y, necessario) {
  * @param {object} p.processo     processo (nome, ano_letivo, edital_numero, regras)
  * @param {object} p.snapshot     versão da classificação ({resultado, etapa, publicada, publicada_em, versao})
  * @param {string} p.escolaNome
- * @param {string} [p.logo]       dataURL do brasão
+ * @param {string} [p.logo]       dataURL do brasão (canto esquerdo)
+ * @param {string} [p.logoDireita] dataURL da logo SEDUC/Governo do Ceará (canto direito)
  * @param {string} [p.cursoId]    gera só um curso
  */
-export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, cursoId }) {
+export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId }) {
   const cfg = configDocumento(processo, escolaNome);
   const casas = Number(cfg.casas_decimais) || 5;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -424,7 +435,7 @@ export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, l
   const total = doc.getNumberOfPages();
   for (let i = 1; i <= total; i += 1) {
     doc.setPage(i);
-    cabecalhoRodape(doc, cfg, logo);
+    cabecalhoRodape(doc, cfg, logo, logoDireita);
     if (!snapshot.publicada) marcaDagua(doc, "PRÉVIA — NÃO PUBLICADO");
   }
   doc.setProperties({ title: `${processo?.nome || "Processo seletivo"} — ${resultadoTexto.replace(/,$/, "")}`, creator: "LogZélia" });

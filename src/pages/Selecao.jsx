@@ -18,6 +18,7 @@ import { ClassificacaoSelecao } from "../components/selecao/ClassificacaoSelecao
 import { ConfiguracaoSelecao, NovoProcesso } from "../components/selecao/ConfiguracaoSelecao";
 import { notify } from "../utils/notify";
 import logoEEEP from "../assets/images/logoEEEP.png";
+import logoSeduc from "../assets/images/logoSeducCE.png";
 
 const CHAVE_PROCESSO = "logzelia:selecao:processo";
 
@@ -28,9 +29,9 @@ function gravarPreferencia(escolaId, id) {
   try { window.localStorage.setItem(`${CHAVE_PROCESSO}:${escolaId}`, id || ""); } catch { /* ignore */ }
 }
 
-async function carregarLogo() {
+async function carregarLogo(url = logoEEEP) {
   try {
-    const blob = await (await fetch(logoEEEP)).blob();
+    const blob = await (await fetch(url)).blob();
     return await new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result);
@@ -118,7 +119,7 @@ export function Selecao() {
       const cursoNome = cursoId ? dados.estrutura.cursos.find((c) => c.id === cursoId)?.nome : "";
       const nome = slugArquivo(`${dados.estrutura.processo.nome}-resultado-${cursoNome ? `${cursoNome}-` : ""}${sufixo}`);
       if (formato === "excel") await baixarWorkbook(construirPlanilhaResultado({ processo: dados.estrutura.processo, snapshot }), `${nome}.xlsx`);
-      else construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo: await carregarLogo(), cursoId }).save(`${nome}.pdf`);
+      else construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo: await carregarLogo(), logoDireita: await carregarLogo(logoSeduc), cursoId }).save(`${nome}.pdf`);
     } catch (e) {
       console.error(e);
       notify.error("Não foi possível gerar o arquivo.");
