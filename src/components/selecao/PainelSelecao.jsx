@@ -4,6 +4,7 @@ import { FaUsers, FaCheckCircle, FaClock, FaExclamationTriangle, FaChair, FaUser
 import { Badge, ProgressBar, Section, StatCard } from "./ui";
 import { formatarData } from "../../utils/selecao/regras";
 import { STATUS_PROCESSO } from "./statusProcesso";
+import { temCorrelacaoPendente } from "../../utils/selecao/filtros";
 
 const CORES = { PCD: "#7c3aed", BAIRRO_PUB: "#0284c7", BAIRRO_PRIV: "#d97706", AMPLA_PRIV: "#ea580c", AMPLA_PUB: "#15803d" };
 const CORES_EXTRA = ["#0f766e", "#be123c", "#4338ca", "#a16207"];
@@ -79,6 +80,12 @@ export function PainelSelecao({ dados, irParaCandidatos }) {
             {previa.resultado?.resumo?.empates_no_corte > 0 && <Badge tone="red"><FaExclamationTriangle /> {previa.resultado.resumo.empates_no_corte} empate(s) no corte</Badge>}
           </div>
         </div>
+        {candidatos.some(temCorrelacaoPendente) && (
+          <button type="button" onClick={() => irParaCandidatos({ correlacao: "pendente" })} className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm text-amber-800 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <span><FaExclamationTriangle className="mr-1 inline" /> {candidatos.filter(temCorrelacaoPendente).length} inscrição(ões) com disciplina do histórico aguardando correlação — essas notas ainda não entram na média.</span>
+            <span className="shrink-0 font-semibold">Ver →</span>
+          </button>
+        )}
         {previa.erro && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{previa.erro}</p>}
       </Section>
 

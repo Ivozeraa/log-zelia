@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { aplicarConversao, destinoSugerido, disciplinasValidas, errosConversao } from "../conversao.js";
+import { aplicarConversao, destinoSugerido, disciplinasPendentes, disciplinasValidas, errosConversao, recalcularComHistorico } from "../conversao.js";
+import { avisosParaDeferir } from "../documentos.js";
+import { filtrarCandidatos, FILTROS_VAZIOS } from "../filtros.js";
 import { calcularMedias } from "../regras.js";
 
 describe("conversão de disciplinas do histórico (item 5.1 d)", () => {
@@ -42,12 +44,38 @@ describe("conversão de disciplinas do histórico (item 5.1 d)", () => {
   });
 
   it("valida e limpa as disciplinas antes de salvar", () => {
-    expect(errosConversao([{ nome: "Filosofia", destino: "", notas: { 6: "8" } }])[0]).toMatch(/escolha/);
+    expect(errosConversao([{ nome: "Filosofia", destino: "", notas: { 6: "8" } }])).toEqual([]);
+    expect(errosConversao([{ nome: "", destino: "", notas: { 6: "8" } }])[0]).toMatch(/nome/);
     expect(errosConversao([{ nome: "Física", destino: "CIE", notas: { 6: "11" } }])[0]).toMatch(/inválida/);
     expect(errosConversao([{ nome: "", destino: "", notas: {} }])).toEqual([]);
     expect(disciplinasValidas([
       { nome: " Física ", destino: "CIE", notas: { 6: "9,5" } },
       { nome: "Vazia", destino: "CIE", notas: {} },
     ])).toEqual([{ nome: "Física", destino: "CIE", notas: { 6: 9.5, 7: null, 8: null, 9: null } }]);
+  });
+
+  it("disciplina nova pode ser salva sem correspondência e correlacionada depois", () => {
+    const validas = disciplinasValidas([{ nome: "Filosofia", destino: "", notas: { 7: "9" } }]);
+    expect(validas).toEqual([{ nome: "Filosofia", destino: null, notas: { 6: null, 7: 9, 8: null, 9: null } }]);
+
+    const historico = { base: { LP: { 7: 7 } }, disciplinas: validas };
+    expect(disciplinasPendentes(historico).map((d) => d.nome)).toEqual(["Filosofia"]);
+    // pendente: não entra na média
+    const antes = recalcularComHistorico(historico);
+    expect(antes.notas.LP["7"]).toBe(7);
+    expect(antes.notas.HIST["7"]).toBeNull();
+
+    // depois de consultar a secretaria: Filosofia conta como História
+    const depois = recalcularComHistorico({ ...historico, disciplinas: [{ ...validas[0], destino: "HIST" }] });
+    expect(depois.notas.HIST["7"]).toBe(9);
+    expect(disciplinasPendentes({ disciplinas: [{ ...validas[0], destino: "HIST" }] })).toEqual([]);
+  });
+
+  it("pendência aparece nos avisos de deferimento e no filtro", () => {
+    const candidato = { id: "1", nome: "Ana", modalidade_codigo: "AMPLA_PUB", notas_historico: { disciplinas: [{ nome: "Filosofia", destino: null, notas: {} }] } };
+    const avisos = avisosParaDeferir({ candidato, docInfo: { situacao: "completa" }, calc: { quantidade: 36, totalEsperado: 36 } });
+    expect(avisos.join(" ")).toMatch(/Filosofia/);
+    const lista = filtrarCandidatos([candidato, { id: "2", nome: "Bia" }], { ...FILTROS_VAZIOS, correlacao: "pendente" }, { documentacao: {}, classificacao: {} });
+    expect(lista.map((c) => c.id)).toEqual(["1"]);
   });
 });

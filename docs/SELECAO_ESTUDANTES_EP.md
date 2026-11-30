@@ -50,6 +50,14 @@ Na etapa de notas, a opção *"O histórico tem disciplinas diferentes da BNCC"*
 
 **Regra de combinação aplicada (precisa ser validada pela comissão):** em cada ano, a nota do componente é a média aritmética de todas as notas que contam para ele, arredondada para 2 casas decimais. Entram na média a nota do próprio componente (se houver) e as notas das disciplinas convertidas. Exemplo: Física 9 e Química 8 no 8º ano resultam em Ciências 8,5.
 
+Quando não se sabe a correspondência de uma disciplina, use **"+ Nova disciplina"**: lance o nome e as notas e deixe *"Correlacionar depois"*. A inscrição pode ser salva assim, e essas notas não entram na média enquanto a correspondência estiver pendente. Depois de consultar a secretaria, faça a correlação no detalhe da inscrição; as notas e a classificação são recalculadas na hora.
+
+As pendências aparecem em quatro lugares:
+- na lista, com a etiqueta "Correlação pendente";
+- no painel, com um alerta;
+- no filtro *Notas: correlação pendente*;
+- nos avisos que aparecem antes de deferir a inscrição.
+
 As disciplinas originais ficam guardadas em `selecao_candidatos.notas_historico`, para auditoria e para reedição. A coluna `notas` guarda as notas finais usadas na classificação.
 
 ### PDF oficial do resultado

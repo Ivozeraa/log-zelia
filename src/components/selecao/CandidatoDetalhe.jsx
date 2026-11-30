@@ -7,6 +7,7 @@ import {
   formatarData, formatarMedia, mergeRegras,
 } from "../../utils/selecao/regras";
 import { avisosParaDeferir } from "../../utils/selecao/documentos";
+import { DisciplinasHistorico } from "./DisciplinasHistorico";
 import { atualizarCandidato, atualizarDocumento, excluirCandidato, listarHistorico, marcarTodosDocumentos } from "../../services/selecaoService";
 import { notify } from "../../utils/notify";
 
@@ -206,17 +207,7 @@ export function CandidatoDetalhe({ open, onClose, candidato, estrutura, docInfo,
               </table>
             </div>
             {candidato.notas_historico?.disciplinas?.length > 0 && (
-              <div className="rounded-xl border border-green-200 bg-green-50/50 p-3 text-xs text-slate-700 dark:border-green-900/60 dark:bg-green-950/20 dark:text-slate-300">
-                <p className="mb-1 font-semibold">Notas convertidas do histórico (item 5.1 d)</p>
-                <ul className="space-y-0.5">
-                  {candidato.notas_historico.disciplinas.map((d) => (
-                    <li key={d.nome}>
-                      <strong>{d.nome}</strong> → {COMPONENTES.find((c) => c.codigo === d.destino)?.nome || d.destino}:{" "}
-                      {regras.anos.map((a) => `${a}º ${d.notas?.[String(a)] ?? "—"}`.replace(".", ",")).join(" · ")}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <DisciplinasHistorico candidato={candidato} anos={regras.anos} onChanged={onChanged} />
             )}
             {candidato.observacoes && <p className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">{candidato.observacoes}</p>}
           </div>

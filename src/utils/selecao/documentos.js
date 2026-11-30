@@ -39,5 +39,9 @@ export function avisosParaDeferir({ candidato, docInfo, calc }) {
   if (!calc?.quantidade) avisos.push("Nenhuma nota lançada.");
   else if (calc.quantidade < calc.totalEsperado) avisos.push(`${calc.totalEsperado - calc.quantidade} nota(s) ausente(s).`);
   if (candidato.modalidade_codigo === "PCD" && !candidato.pcd) avisos.push("Inscrito na cota PCD sem marcação de deficiência.");
+  const pendentes = (candidato.notas_historico?.disciplinas || []).filter((d) => !d?.destino);
+  if (pendentes.length) {
+    avisos.push(`${pendentes.length} disciplina(s) do histórico sem correspondência (${pendentes.map((d) => d.nome).join(", ")}) — não entram na média.`);
+  }
   return avisos;
 }

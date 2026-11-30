@@ -1,6 +1,8 @@
 import { normalizarNome, somenteDigitos } from "./duplicidade.js";
 
-export const FILTROS_VAZIOS = { busca: "", curso: "", modalidade: "", documentacao: "", inscricao: "", classificacao: "" };
+export const FILTROS_VAZIOS = { busca: "", curso: "", modalidade: "", documentacao: "", inscricao: "", classificacao: "", correlacao: "" };
+
+export const temCorrelacaoPendente = (c) => (c?.notas_historico?.disciplinas || []).some((d) => !d?.destino);
 
 export function filtrarCandidatos(candidatos, filtros, { documentacao, classificacao }) {
   const termo = normalizarNome(filtros.busca);
@@ -11,6 +13,7 @@ export function filtrarCandidatos(candidatos, filtros, { documentacao, classific
     if (filtros.documentacao && documentacao[c.id]?.situacao !== filtros.documentacao) return false;
     if (filtros.inscricao && c.situacao_inscricao !== filtros.inscricao) return false;
     if (filtros.classificacao && (classificacao?.[c.id]?.situacao || "sem_classificacao") !== filtros.classificacao) return false;
+    if (filtros.correlacao === "pendente" && !temCorrelacaoPendente(c)) return false;
     if (termo) {
       const alvo = normalizarNome(`${c.nome} ${c.nome_social || ""} ${c.escola_origem || ""}`);
       const porNumero = digitos && (String(c.numero_inscricao) === digitos || (c.cpf || "").includes(digitos));

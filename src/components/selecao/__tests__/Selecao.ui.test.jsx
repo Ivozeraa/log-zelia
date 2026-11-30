@@ -127,6 +127,12 @@ describe("página de Seleção", () => {
     await user.type(screen.getByLabelText("Química 8º ano"), "8");
     expect(screen.getByText("3/36")).toBeTruthy();
     expect(screen.getByText("→ 8,5")).toBeTruthy();
+    // disciplina nova, sem correspondência ainda: salva para correlacionar depois
+    await user.click(screen.getByRole("button", { name: "+ Nova disciplina" }));
+    await user.type(screen.getByLabelText("Nome da disciplina 3"), "Filosofia");
+    await user.type(screen.getByLabelText("Filosofia 9º ano"), "7");
+    expect(screen.getByText(/Sem correspondência: a nota fica guardada/)).toBeTruthy();
+    expect(screen.getByText("3/36")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Próximo/ }));
 
     await user.click(screen.getByText("Documento de identificação"));
@@ -137,7 +143,7 @@ describe("página de Seleção", () => {
     expect(enviado.notas.LP["6"]).toBe(9.5);
     expect(enviado.notas.ARTE["6"]).toBeNull();
     expect(enviado.notas.CIE["8"]).toBe(8.5);
-    expect(enviado.notas_historico.disciplinas.map((d) => d.nome)).toEqual(["Física", "Química"]);
+    expect(enviado.notas_historico.disciplinas.map((d) => [d.nome, d.destino])).toEqual([["Física", "CIE"], ["Química", "CIE"], ["Filosofia", null]]);
     expect(enviado.notas_historico.base.CIE["8"]).toBeNull();
     await waitFor(() => expect(service.atualizarDocumento).toHaveBeenCalledWith("d-t1", { situacao: "entregue" }));
   });
@@ -175,5 +181,23 @@ describe("página de Seleção", () => {
     await user.click(screen.getByRole("tab", { name: /Candidatos/ }));
     expect(await screen.findByRole("button", { name: /Nova inscrição/ })).toBeTruthy();
     snapshots = [];
+  });
+
+  it("correlaciona depois, no detalhe da inscrição, e recalcula as notas", async () => {
+    candidatos[1] = {
+      ...candidatos[1],
+      notas: { ...notas(8), HIST: { 6: 8, 7: 8, 8: 8, 9: 8 } },
+      notas_historico: { base: notas(8), disciplinas: [{ nome: "Filosofia", destino: null, notas: { 6: null, 7: null, 8: null, 9: 10 } }] },
+    };
+    const user = userEvent.setup();
+    renderPagina("/app/selecao?aba=candidatos");
+    expect(await screen.findByText("Correlação de disciplina pendente")).toBeTruthy();
+    await user.click(screen.getAllByText("Beto Lima")[0]);
+    await user.selectOptions(await screen.findByLabelText("Correspondência de Filosofia"), "HIST");
+    await user.click(screen.getByRole("button", { name: /Correlacionar/ }));
+    await waitFor(() => expect(service.atualizarCandidato).toHaveBeenCalled());
+    const [, dados] = service.atualizarCandidato.mock.calls.at(-1);
+    expect(dados.notas_historico.disciplinas[0].destino).toBe("HIST");
+    expect(dados.notas.HIST["9"]).toBe(9);
   });
 });

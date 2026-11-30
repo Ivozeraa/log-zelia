@@ -3,7 +3,7 @@ import { FaFileExcel, FaFilePdf, FaPlus, FaSearch, FaUserGraduate, FaFilter, FaT
 import { Badge, Btn, EmptyState, Input, Section, Select, StatusBadge } from "./ui";
 import { SITUACOES_CLASSIFICACAO, SITUACOES_DOCUMENTACAO, SITUACOES_INSCRICAO, formatarData, formatarMedia, mergeRegras } from "../../utils/selecao/regras";
 import { normalizarNome } from "../../utils/selecao/duplicidade";
-import { filtrarCandidatos, FILTROS_VAZIOS } from "../../utils/selecao/filtros";
+import { filtrarCandidatos, FILTROS_VAZIOS, temCorrelacaoPendente } from "../../utils/selecao/filtros";
 import { MODALIDADE_CORES } from "../../utils/selecao/padrao";
 import { Pagination } from "../ui/Pagination";
 
@@ -75,14 +75,15 @@ export function CandidatosSelecao({ dados, filtros, setFiltros, onNovo, onAbrir,
         </div>
 
         {(mostrarFiltros || filtrosAtivos > 0) && (
-          <div className="grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50 sm:grid-cols-3 lg:grid-cols-6">
             <Select value={filtros.curso} onChange={set("curso")} placeholder="Todos os cursos" options={estrutura.cursos.map((c) => ({ value: c.id, label: c.nome }))} />
             <Select value={filtros.modalidade} onChange={set("modalidade")} placeholder="Todas as modalidades" options={estrutura.modalidades.map((m) => ({ value: m.codigo, label: m.nome }))} />
             <Select value={filtros.documentacao} onChange={set("documentacao")} placeholder="Documentação: todas" options={Object.entries(SITUACOES_DOCUMENTACAO).map(([v, i]) => ({ value: v, label: `Documentação: ${i.label}` }))} />
             <Select value={filtros.inscricao} onChange={set("inscricao")} placeholder="Inscrição: todas" options={Object.entries(SITUACOES_INSCRICAO).map(([v, i]) => ({ value: v, label: `Inscrição: ${i.label}` }))} />
             <Select value={filtros.classificacao} onChange={set("classificacao")} placeholder="Classificação: todas" options={Object.entries(SITUACOES_CLASSIFICACAO).map(([v, i]) => ({ value: v, label: `Classificação: ${i.label}` }))} />
+            <Select value={filtros.correlacao} onChange={set("correlacao")} placeholder="Notas: todas" options={[{ value: "pendente", label: "Notas: correlação pendente" }]} />
             {filtrosAtivos > 0 && (
-              <Btn variant="ghost" size="sm" className="sm:col-span-3 lg:col-span-5 justify-self-start" onClick={() => setFiltros((f) => ({ ...FILTROS_VAZIOS, busca: f.busca }))}><FaTimes /> Limpar filtros</Btn>
+              <Btn variant="ghost" size="sm" className="sm:col-span-3 lg:col-span-6 justify-self-start" onClick={() => setFiltros((f) => ({ ...FILTROS_VAZIOS, busca: f.busca }))}><FaTimes /> Limpar filtros</Btn>
             )}
           </div>
         )}
@@ -118,6 +119,7 @@ export function CandidatosSelecao({ dados, filtros, setFiltros, onNovo, onAbrir,
                         <td className="px-3 py-2.5">
                           <p className="font-medium text-slate-900 dark:text-white">{c.nome}</p>
                           <p className="text-xs text-slate-500">{formatarData(c.data_nascimento)}{c.escola_origem ? ` · ${c.escola_origem}` : ""}</p>
+                          {temCorrelacaoPendente(c) && <Badge tone="amber" className="mt-1">Correlação de disciplina pendente</Badge>}
                         </td>
                         <td className="px-3 py-2.5">
                           <p className="text-slate-700 dark:text-slate-200">{cursoNome[c.curso_id]}</p>
@@ -153,6 +155,7 @@ export function CandidatosSelecao({ dados, filtros, setFiltros, onNovo, onAbrir,
                       <Badge tone={MODALIDADE_CORES[c.modalidade_codigo]}>{c.modalidade_codigo.replace("_", " ")}</Badge>
                       <StatusBadge mapa={SITUACOES_DOCUMENTACAO} valor={documentacao[c.id]?.situacao} />
                       <StatusBadge mapa={SITUACOES_INSCRICAO} valor={c.situacao_inscricao} />
+                      {temCorrelacaoPendente(c) && <Badge tone="amber">Correlação pendente</Badge>}
                     </div>
                   </button>
                 </li>

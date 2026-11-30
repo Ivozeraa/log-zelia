@@ -69,15 +69,15 @@ export function NotasHistorico({ regras, notas, onNota, usarConversao, onUsarCon
                 + {s.nome}
               </button>
             ))}
-            <button type="button" onClick={() => adicionar()} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
-              + Outra
+            <button type="button" onClick={() => adicionar()} className="rounded-full border border-slate-400 border-dashed bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-200">
+              + Nova disciplina
             </button>
           </div>
 
           {(disciplinas || []).length === 0 && <p className="text-xs text-slate-500">Nenhuma disciplina adicionada.</p>}
 
           {(disciplinas || []).map((d, i) => (
-            <div key={i} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
+            <div key={i} className={`flex flex-col gap-2 rounded-xl border bg-white p-2.5 dark:bg-slate-900 ${d.destino ? "border-slate-200 dark:border-slate-700" : "border-amber-300 dark:border-amber-800"}`}>
               <div className="flex gap-2">
                 <input
                   aria-label={`Nome da disciplina ${i + 1}`}
@@ -88,23 +88,12 @@ export function NotasHistorico({ regras, notas, onNota, usarConversao, onUsarCon
                     const sugerido = destinoSugerido(nome);
                     atualizar(i, { nome, destino: d.destino || sugerido || "" });
                   }}
-                  placeholder="Disciplina no histórico"
+                  autoFocus={!d.nome}
+                  placeholder="Nome da disciplina no histórico"
                   className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm outline-none focus:border-green-600 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
                 <button type="button" onClick={() => remover(i)} aria-label={`Remover ${d.nome || "disciplina"}`} className="rounded-lg px-2 text-slate-400 hover:text-red-600"><FaTrash /></button>
               </div>
-              <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <span className="shrink-0">Conta como</span>
-                <select
-                  aria-label={`Componente de destino de ${d.nome || "disciplina"}`}
-                  value={d.destino || ""}
-                  onChange={(e) => atualizar(i, { destino: e.target.value })}
-                  className={`h-9 min-w-0 flex-1 rounded-lg border bg-white px-2 text-sm dark:bg-slate-950 dark:text-white ${d.destino ? "border-slate-300 dark:border-slate-700" : "border-amber-400"}`}
-                >
-                  <option value="">Escolha o componente (consulte a Coedp)</option>
-                  {opcoesDestino.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </label>
               <div className="grid grid-cols-4 gap-1.5">
                 {anos.map((ano) => (
                   <label key={ano} className="flex flex-col items-center gap-0.5">
@@ -117,13 +106,30 @@ export function NotasHistorico({ regras, notas, onNota, usarConversao, onUsarCon
                   </label>
                 ))}
               </div>
+              <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <span className="shrink-0">Conta como</span>
+                <select
+                  aria-label={`Componente de destino de ${d.nome || "disciplina"}`}
+                  value={d.destino || ""}
+                  onChange={(e) => atualizar(i, { destino: e.target.value })}
+                  className={`h-9 min-w-0 flex-1 rounded-lg border bg-white px-2 text-sm dark:bg-slate-950 dark:text-white ${d.destino ? "border-slate-300 dark:border-slate-700" : "border-amber-400"}`}
+                >
+                  <option value="">Correlacionar depois</option>
+                  {opcoesDestino.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+              {!d.destino && (
+                <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  Sem correspondência: a nota fica guardada, mas só entra na média depois de correlacionada. Dá para fazer isso mais tarde, no detalhe da inscrição.
+                </p>
+              )}
             </div>
           ))}
           <datalist id="selecao-disciplinas-historico">
             {SUGESTOES_CONVERSAO.map((s) => <option key={s.nome} value={s.nome} />)}
           </datalist>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            Em cada ano, a nota do componente passa a ser a <strong>média</strong> das notas que contam para ele (a do próprio componente, se houver, e as das disciplinas convertidas), com 2 casas decimais. Os valores convertidos aparecem em verde na grade abaixo.
+            Em cada ano, a nota do componente passa a ser a <strong>média</strong> das notas que contam para ele (a do próprio componente, se houver, e as das disciplinas convertidas), com 2 casas decimais. Os valores convertidos aparecem em verde na grade abaixo. Disciplinas sem correspondência podem ser salvas e correlacionadas depois.
           </p>
         </div>
       )}

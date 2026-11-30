@@ -74,15 +74,23 @@ export function aplicarConversao(notasBase = {}, disciplinas = [], anos = ANOS) 
   return { notas, detalhes };
 }
 
-/** Disciplinas válidas para salvar (com nome, destino e ao menos uma nota). */
+/**
+ * Disciplinas para salvar: com nome e ao menos uma nota. O destino pode ficar
+ * vazio ("correlacionar depois"): a disciplina é guardada, mas não entra na média.
+ */
 export function disciplinasValidas(disciplinas = []) {
   return disciplinas
-    .filter((d) => d?.nome?.trim() && d?.destino && Object.values(d.notas || {}).some((v) => parseNota(v) !== null))
+    .filter((d) => d?.nome?.trim() && Object.values(d.notas || {}).some((v) => parseNota(v) !== null))
     .map((d) => ({
       nome: d.nome.trim(),
-      destino: d.destino,
+      destino: d.destino || null,
       notas: Object.fromEntries(ANOS.map((a) => [String(a), parseNota(d.notas?.[String(a)])])),
     }));
+}
+
+/** Disciplinas guardadas que ainda não foram correlacionadas a um componente da BNCC. */
+export function disciplinasPendentes(notasHistorico) {
+  return (notasHistorico?.disciplinas || []).filter((d) => !d?.destino);
 }
 
 export function errosConversao(disciplinas = []) {
@@ -91,11 +99,20 @@ export function errosConversao(disciplinas = []) {
     const temNota = Object.values(d?.notas || {}).some((v) => String(v ?? "").trim() !== "");
     if (!temNota && !d?.nome?.trim()) return;
     if (!d?.nome?.trim()) erros.push(`Linha ${i + 1}: informe o nome da disciplina.`);
-    if (!d?.destino) erros.push(`${d?.nome || `Linha ${i + 1}`}: escolha em qual componente a nota conta.`);
     for (const [ano, v] of Object.entries(d?.notas || {})) {
       const n = parseNota(v);
       if (String(v ?? "").trim() !== "" && (n === null || n < 0 || n > 10)) erros.push(`${d?.nome || `Linha ${i + 1}`}: nota inválida no ${ano}º ano.`);
     }
   });
   return erros;
+}
+
+/**
+ * Recalcula as notas finais a partir do histórico guardado (usado ao correlacionar
+ * disciplinas depois que a inscrição já foi salva).
+ */
+export function recalcularComHistorico(notasHistorico, anos = ANOS) {
+  const base = notasHistorico?.base || {};
+  const disciplinas = notasHistorico?.disciplinas || [];
+  return aplicarConversao(base, disciplinas, anos);
 }
