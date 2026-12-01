@@ -58,15 +58,18 @@ export function SuspensionDecisionPopup({ items = [], onConfirm, onDismiss }) {
   const endDate = useMemo(() => addDays(startDate, days), [startDate, days]);
 
   // Reinicia o formulário quando passa para outra suspensão pendente.
-  const chavePendente = pending ? `${pending.occurrence?.id ?? ""}|${pending.alreadyApplied ? 1 : 0}` : null;
-  const [chaveAnterior, setChaveAnterior] = useState(null);
-  if (pending && chavePendente !== chaveAnterior) {
-    setChaveAnterior(chavePendente);
+  // Mantido como efeito de propósito: a ordem em relação ao aviso de expulsão
+  // (definido depois de salvar) importa, e ajustar o estado durante a
+  // renderização perdia atualizações no navegador.
+  /* eslint-disable react-hooks/exhaustive-deps */
+  useEffect(() => {
+    if (!pending) return;
     setDays(pending.alreadyApplied ? Number(pending.days || 1) : 1);
     setStartDate(pending.alreadyApplied ? pending.startDate || today() : today());
     setNotice("");
     setExpulsionNotice(null);
-  }
+  }, [pending?.occurrence?.id, pending?.alreadyApplied]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   useEffect(() => {
     let cancelled = false;

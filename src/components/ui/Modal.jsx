@@ -2,27 +2,34 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FaTimes } from "react-icons/fa";
 
-export const Modal = ({ isOpen, onClose, children, title }) => {
-  const [show, setShow] = useState(isOpen);
-  const [animate, setAnimate] = useState(false);
-  const [estavaAberto, setEstavaAberto] = useState(isOpen);
+// Quantas janelas estão abertas: a rolagem da página só volta quando todas
+// fecham (há janelas dentro de janelas, como a confirmação sobre o detalhe).
+let janelasAbertas = 0;
+const travarRolagem = () => {
+  janelasAbertas += 1;
+  document.body.style.overflow = "hidden";
+};
+const liberarRolagem = () => {
+  janelasAbertas = Math.max(0, janelasAbertas - 1);
+  if (janelasAbertas === 0) document.body.style.overflow = "";
+};
 
-  // Ao abrir, monta na hora; ao fechar, inicia a animação de saída na hora.
-  if (isOpen !== estavaAberto) {
-    setEstavaAberto(isOpen);
-    if (isOpen) setShow(true);
-    else setAnimate(false);
-  }
+export const Modal = ({ isOpen, onClose, children, title }) => {
+  // "presente" mantém a janela montada durante a animação de saída.
+  const [presente, setPresente] = useState(isOpen);
+  const [animate, setAnimate] = useState(false);
+  const show = isOpen || presente;
 
   useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    const timeout = isOpen
-      ? setTimeout(() => setAnimate(true), 10)
-      : setTimeout(() => setShow(false), 200);
-    return () => clearTimeout(timeout);
+    if (!isOpen) {
+      const saida = setTimeout(() => setAnimate(false), 0);
+      const desmontar = setTimeout(() => setPresente(false), 200);
+      return () => { clearTimeout(saida); clearTimeout(desmontar); };
+    }
+    travarRolagem();
+    const entrada = setTimeout(() => { setPresente(true); setAnimate(true); }, 10);
+    return () => { clearTimeout(entrada); liberarRolagem(); };
   }, [isOpen]);
-
-  useEffect(() => () => { document.body.style.overflow = ""; }, []);
 
   if (!show) return null;
 

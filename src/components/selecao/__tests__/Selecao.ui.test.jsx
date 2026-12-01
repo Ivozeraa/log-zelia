@@ -80,6 +80,17 @@ describe("página de Seleção", () => {
     expect(screen.getByText("Documentação completa").closest("button").textContent).toContain("1");
   });
 
+  it("defere no primeiro clique e a tela atualiza na hora", async () => {
+    const user = userEvent.setup();
+    renderPagina("/app/selecao?aba=candidatos");
+    await user.click((await screen.findAllByText("Beto Lima"))[0]);
+    expect(await screen.findByText("Inscrição nº 2")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Deferir$/ }));
+    await user.click(await screen.findByRole("button", { name: /^Confirmar$/ }));
+    await waitFor(() => expect(service.atualizarCandidato).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Deferir$/ })).toBeNull());
+  });
+
   it("lista candidatos com filtros e abre o detalhe com explicação", async () => {
     const user = userEvent.setup();
     renderPagina("/app/selecao?aba=candidatos");
@@ -146,6 +157,13 @@ describe("página de Seleção", () => {
     expect(enviado.notas_historico.disciplinas.map((d) => [d.nome, d.destino])).toEqual([["Física", "CIE"], ["Química", "CIE"], ["Filosofia", null]]);
     expect(enviado.notas_historico.base.CIE["8"]).toBeNull();
     await waitFor(() => expect(service.atualizarDocumento).toHaveBeenCalledWith("d-t1", { situacao: "entregue" }));
+
+    // o detalhe abre sozinho após o cadastro; deferir deve refletir na hora
+    expect(await screen.findByText("Inscrição nº 3")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Deferir$/ }));
+    await user.click(await screen.findByRole("button", { name: /^Confirmar$/ }));
+    await waitFor(() => expect(service.atualizarCandidato).toHaveBeenCalledWith("novo", expect.objectContaining({ situacao_inscricao: "deferida" })));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Deferir$/ })).toBeNull());
   });
 
   it("classificação mostra prévia por curso e exige ação para publicar", async () => {
