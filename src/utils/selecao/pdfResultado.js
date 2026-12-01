@@ -274,6 +274,17 @@ function tabelaCandidatos(doc, linhas, y, { cabecalho, casas, inicio = 0, comEsc
   return doc.lastAutoTable.finalY;
 }
 
+/** Tamanho da assinatura no PDF: até 60 × 20 mm, sem distorcer. */
+function medidasAssinatura(doc, dataUrl) {
+  try {
+    const p = doc.getImageProperties(dataUrl);
+    const escala = Math.min(60 / p.width, 20 / p.height);
+    return { largura: p.width * escala, altura: p.height * escala, formato: /image\/jpe?g/.test(dataUrl.slice(0, 30)) ? "JPEG" : "PNG" };
+  } catch {
+    return null;
+  }
+}
+
 function garantirEspaco(doc, y, necessario) {
   if (y + necessario > PAGINA.altura - PAGINA.base) {
     doc.addPage();
@@ -291,7 +302,7 @@ function garantirEspaco(doc, y, necessario) {
  * @param {string} [p.logoDireita] dataURL da logo SEDUC/Governo do Ceará (canto direito)
  * @param {string} [p.cursoId]    gera só um curso
  */
-export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId }) {
+export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura }) {
   const cfg = configDocumento(processo, escolaNome);
   const casas = Number(cfg.casas_decimais) || 5;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -384,19 +395,30 @@ export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, l
 
     // Local, data e assinatura ao final do documento
     if (ci === cursos.length - 1) {
-      y = garantirEspaco(doc, y, 34);
+      const imagem = assinatura && cfg.usar_assinatura_imagem !== false ? medidasAssinatura(doc, assinatura) : null;
+      y = garantirEspaco(doc, y, 34 + (imagem ? imagem.altura : 0));
       const quando = snapshot.publicada_em || new Date();
       doc.setFont("times", "normal");
       doc.setFontSize(11);
       doc.text(`${cfg.cidade ? `${cfg.cidade}, ` : ""}${dataPorExtenso(quando)}.`, largura - margem, y + 4, { align: "right" });
-      if (cfg.assinatura_nome) {
+      if (cfg.assinatura_nome || imagem) {
         const xa = margem + 45;
         let ya = y + 18;
+        if (imagem) {
+          // a assinatura fica sobre a linha, centralizada no nome
+          const topo = y + 8;
+          try {
+            doc.addImage(assinatura, imagem.formato, xa - imagem.largura / 2, topo, imagem.largura, imagem.altura);
+          } catch {
+            /* imagem inválida: segue sem ela */
+          }
+          ya = topo + imagem.altura + 5;
+        }
         doc.setLineWidth(0.2);
         doc.line(xa - 35, ya - 4, xa + 35, ya - 4);
         doc.setFont("helvetica", "bold");
         doc.setFontSize(9.5);
-        doc.text(cfg.assinatura_nome, xa, ya, { align: "center" });
+        if (cfg.assinatura_nome) doc.text(cfg.assinatura_nome, xa, ya, { align: "center" });
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8.5);
         for (const linha of [cfg.assinatura_cargo, ...(cfg.assinatura_linhas || [])].filter(Boolean)) {

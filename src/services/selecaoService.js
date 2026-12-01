@@ -266,6 +266,37 @@ export async function excluirEscolaOrigem(id) {
   return check(await supabase.from("selecao_escolas_origem").delete().eq("id", id));
 }
 
+// ---------------- Assinatura digitalizada do(a) diretor(a) ----------------
+// Bucket privado, um arquivo por escola. Ver: equipe da seleção; enviar/remover: gestão.
+
+const BUCKET_ASSINATURA = "selecao-assinaturas";
+const caminhoAssinatura = (escolaId) => `${escolaId}/assinatura-diretor.png`;
+
+export async function enviarAssinatura(escolaId, arquivoPng) {
+  const { error } = await supabase.storage
+    .from(BUCKET_ASSINATURA)
+    .upload(caminhoAssinatura(escolaId), arquivoPng, { upsert: true, contentType: "image/png", cacheControl: "0" });
+  if (error) throw traduzirErro(error);
+}
+
+export async function removerAssinatura(escolaId) {
+  const { error } = await supabase.storage.from(BUCKET_ASSINATURA).remove([caminhoAssinatura(escolaId)]);
+  if (error) throw traduzirErro(error);
+}
+
+/** A assinatura como data URL (pronta para o PDF), ou null se não houver. */
+export async function baixarAssinatura(escolaId) {
+  if (!escolaId) return null;
+  const { data, error } = await supabase.storage.from(BUCKET_ASSINATURA).download(caminhoAssinatura(escolaId));
+  if (error || !data) return null;
+  return await new Promise((resolve) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(leitor.result);
+    leitor.onerror = () => resolve(null);
+    leitor.readAsDataURL(data);
+  });
+}
+
 // ---------------- Classificação ----------------
 
 export function calcularClassificacao(estrutura, candidatos) {
@@ -309,7 +340,30 @@ export async function listarSnapshots(processoId) {
 }
 
 export async function carregarSnapshot(id) {
-  return check(await supabase.from("selecao_classificacoes").select("*").eq("id", id).single());
+  return normalizarSnapshot(check(await supabase.from("selecao_classificacoes").select("*").eq("id", id).single()));
+}
+
+/**
+ * Ao salvar, o resumo e as regras ficam em colunas próprias e o restante em
+ * "resultado". Aqui a versão volta ao mesmo formato da prévia, que é o que
+ * telas e exportações usam.
+ */
+export function normalizarSnapshot(s) {
+  if (!s) return s;
+  const r = s.resultado || {};
+  return {
+    ...s,
+    resultado: {
+      ...r,
+      cursos: r.cursos || [],
+      candidatos: r.candidatos || {},
+      empates: r.empates || [],
+      resumo: r.resumo || s.resumo || {},
+      regras: r.regras || s.regras,
+      motor_versao: r.motor_versao || s.motor_versao,
+      gerado_em: r.gerado_em || s.gerada_em,
+    },
+  };
 }
 
 export async function publicarSnapshot(id, etapa) {

@@ -13,6 +13,7 @@ import { notify } from "../../utils/notify";
 import { useSchool } from "../../hooks/useSchool";
 import { configDocumento } from "../../utils/selecao/documentoConfig";
 import { EscolasOrigemConfig } from "./EscolasOrigemConfig";
+import { AssinaturaDiretor } from "./AssinaturaDiretor";
 
 const listaTexto = (texto) => texto.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean);
 const listaLinhas = (texto) => String(texto || "").split("\n").map((t) => t.trim()).filter(Boolean);
@@ -107,6 +108,7 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
           abertura: docPdf.abertura.trim(),
           complemento: docPdf.complemento.trim(),
           casas_decimais: Math.min(8, Math.max(2, Number(docPdf.casas_decimais) || 5)),
+          usar_assinatura_imagem: docPdf.usar_assinatura_imagem !== false,
         },
       },
     });
@@ -329,6 +331,11 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
             <Field label="Assinatura — nome"><Input value={docPdf.assinatura_nome} onChange={(e) => setDocPdf({ ...docPdf, assinatura_nome: e.target.value })} /></Field>
             <Field label="Assinatura — cargo"><Input value={docPdf.assinatura_cargo} onChange={(e) => setDocPdf({ ...docPdf, assinatura_cargo: e.target.value })} /></Field>
             <Field label="Assinatura — linhas extras" className="md:col-span-2" hint="Ex.: D.O.E nº e data, matrícula. Uma por linha."><Textarea rows={2} value={docPdf.assinatura_linhas} onChange={(e) => setDocPdf({ ...docPdf, assinatura_linhas: e.target.value })} /></Field>
+            <AssinaturaDiretor
+              escolaId={processo.escola_id}
+              usar={docPdf.usar_assinatura_imagem}
+              onUsarChange={(v) => setDocPdf({ ...docPdf, usar_assinatura_imagem: v })}
+            />
           </div>
         </Section>
       )}

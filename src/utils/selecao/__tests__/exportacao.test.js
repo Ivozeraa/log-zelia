@@ -100,6 +100,19 @@ describe("PDF oficial do resultado (modelo da escola)", () => {
     expect(tudo).toContain("E.E.I.F. MARIETA CALS");
   });
 
+  it("assinatura digitalizada entra no PDF acima do nome (e pode ser desligada no modelo)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const assinatura = readFileSync(new URL("./fixtures/assinatura.b64.txt", import.meta.url), "utf8").trim();
+    const { construirPdfResultadoOficial } = await import("../pdfResultado.js");
+    const proc = { ...processo, regras: { documento: { assinatura_nome: "José da Silva" } } };
+    const imagens = (doc) => (doc.output().match(/\/Subtype \/Image/g) || []).length;
+    const sem = construirPdfResultadoOficial({ processo: proc, snapshot, escolaNome: "EEEP" });
+    const com = construirPdfResultadoOficial({ processo: proc, snapshot, escolaNome: "EEEP", assinatura });
+    expect(imagens(com)).toBeGreaterThan(imagens(sem)); // imagem + máscara de transparência
+    const desligada = construirPdfResultadoOficial({ processo: { ...processo, regras: { documento: { assinatura_nome: "José", usar_assinatura_imagem: false } } }, snapshot, escolaNome: "EEEP", assinatura });
+    expect(imagens(desligada)).toBe(imagens(sem));
+  });
+
   it("prévia leva marca d'água e só o curso pedido", async () => {
     const { construirPdfResultadoOficial } = await import("../pdfResultado.js");
     const doc = construirPdfResultadoOficial({ processo, snapshot, escolaNome: "Outra Escola", cursoId: "ENF" });

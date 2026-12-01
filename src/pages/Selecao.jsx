@@ -17,6 +17,7 @@ import { CandidatoDetalhe } from "../components/selecao/CandidatoDetalhe";
 import { ClassificacaoSelecao } from "../components/selecao/ClassificacaoSelecao";
 import { ConfiguracaoSelecao, NovoProcesso } from "../components/selecao/ConfiguracaoSelecao";
 import { notify } from "../utils/notify";
+import { baixarAssinatura } from "../services/selecaoService";
 import logoEEEP from "../assets/images/logoEEEP.png";
 import logoSeduc from "../assets/images/logoSeducCE.png";
 
@@ -115,11 +116,17 @@ export function Selecao() {
     setExportando(true);
     try {
       const { construirPlanilhaResultado, construirPdfResultado, baixarWorkbook, slugArquivo } = await import("../utils/selecao/exportacao");
-      const sufixo = snapshot.versao ? `v${snapshot.versao}${snapshot.publicada ? `-${snapshot.etapa}` : "-conferencia"}` : "previa";
+      // Ex.: selecao-2027-resultado-final-enfermagem / -resultado-v3-conferencia / -resultado-previa
+      const etapa = snapshot.publicada
+        ? `resultado-${snapshot.etapa === "final" ? "final" : "preliminar"}`
+        : snapshot.versao ? `resultado-v${snapshot.versao}-conferencia` : "resultado-previa";
       const cursoNome = cursoId ? dados.estrutura.cursos.find((c) => c.id === cursoId)?.nome : "";
-      const nome = slugArquivo(`${dados.estrutura.processo.nome}-resultado-${cursoNome ? `${cursoNome}-` : ""}${sufixo}`);
+      const nome = slugArquivo(`${dados.estrutura.processo.nome}-${etapa}${cursoNome ? `-${cursoNome}` : ""}`);
       if (formato === "excel") await baixarWorkbook(construirPlanilhaResultado({ processo: dados.estrutura.processo, snapshot }), `${nome}.xlsx`);
-      else construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo: await carregarLogo(), logoDireita: await carregarLogo(logoSeduc), cursoId }).save(`${nome}.pdf`);
+      else {
+        const assinatura = await baixarAssinatura(dados.estrutura.processo.escola_id);
+        construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo: await carregarLogo(), logoDireita: await carregarLogo(logoSeduc), cursoId, assinatura }).save(`${nome}.pdf`);
+      }
     } catch (e) {
       console.error(e);
       notify.error("Não foi possível gerar o arquivo.");

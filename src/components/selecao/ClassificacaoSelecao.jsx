@@ -87,6 +87,20 @@ export function ClassificacaoSelecao({ dados, podeGerir = false, onAbrirCandidat
     gerada_em: previa.resultado.gerado_em, resultado: previa.resultado,
   }), [vendo, previa]);
 
+  // Última versão publicada de cada etapa (a lista vem da mais nova para a mais antiga).
+  const publicadoPreliminar = snapshots.find((s) => s.publicada && s.etapa === "preliminar") || null;
+  const publicadoFinal = snapshots.find((s) => s.publicada && s.etapa === "final") || null;
+  const cursoNome = estrutura.cursos.find((c) => c.id === cursoId)?.nome || "";
+
+  const exportarPublicado = async (s, formato, somenteCurso) => {
+    try {
+      const completo = vendo?.id === s.id ? vendo : await carregarSnapshot(s.id);
+      await onExportarResultado(completo, formato, somenteCurso ? cursoId : undefined);
+    } catch (e) {
+      notify.error(e.message);
+    }
+  };
+
   const ver = async (s) => {
     setCarregando(true);
     try { setVendo(await carregarSnapshot(s.id)); } catch (e) { notify.error(e.message); } finally { setCarregando(false); }
@@ -185,6 +199,37 @@ export function ClassificacaoSelecao({ dados, podeGerir = false, onAbrirCandidat
         </Section>
       </div>
 
+      <div className="flex flex-col gap-5">
+      <Section title="Resultados publicados" subtitle="Exporte cada etapa separadamente, sempre a partir da versão publicada.">
+        <div className="flex flex-col gap-3">
+          {[
+            { etapa: "preliminar", titulo: "Resultado preliminar", s: publicadoPreliminar },
+            { etapa: "final", titulo: "Resultado final", s: publicadoFinal },
+          ].map(({ etapa, titulo, s: pub }) => (
+            <div key={etapa} className={`rounded-xl border p-3 text-sm ${pub ? "border-green-300 dark:border-green-900" : "border-dashed border-slate-300 dark:border-slate-700"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-slate-900 dark:text-white">{titulo}</strong>
+                {pub ? <Badge tone="green">versão {pub.versao}</Badge> : <Badge>não publicado</Badge>}
+              </div>
+              {pub ? (
+                <>
+                  <p className="text-xs text-slate-500">Publicado em {new Date(pub.publicada_em).toLocaleString("pt-BR")}</p>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <Btn size="sm" variant="secondary" disabled={exportando} onClick={() => exportarPublicado(pub, "pdf")} aria-label={`PDF do ${titulo.toLowerCase()}`}><FaFilePdf className="text-red-600" /> PDF</Btn>
+                    {estrutura.cursos.length > 1 && cursoNome && (
+                      <Btn size="sm" variant="secondary" disabled={exportando} onClick={() => exportarPublicado(pub, "pdf", true)} title={`Somente ${cursoNome}`}><FaFilePdf className="text-red-600" /> {cursoNome}</Btn>
+                    )}
+                    <Btn size="sm" variant="secondary" disabled={exportando} onClick={() => exportarPublicado(pub, "excel")} aria-label={`Excel do ${titulo.toLowerCase()}`}><FaFileExcel className="text-green-700" /> Excel</Btn>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-slate-500">{etapa === "final" ? "Publique uma versão como resultado final (após os recursos)." : "Publique uma versão como resultado preliminar."}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </Section>
+
       <Section title="Versões" subtitle={podeGerir ? "Cada versão congela o resultado para conferência, recurso e publicação." : "Salve versões para conferência. A publicação é feita pela direção ou coordenação."}>
         {publicado && (
           <div className="mb-3 rounded-xl border border-green-300 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200">
@@ -211,6 +256,7 @@ export function ClassificacaoSelecao({ dados, podeGerir = false, onAbrirCandidat
           </ul>
         )}
       </Section>
+      </div>
 
       <ConfirmDialog open={salvarAberto} onClose={() => setSalvarAberto(false)} onConfirm={salvar} busy={busy} title="Salvar versão da classificação" confirmLabel="Salvar versão">
         <p>A prévia atual será congelada como uma nova versão, com todas as posições e justificativas. Ela <strong>não</strong> será publicada.</p>
