@@ -8,6 +8,7 @@ import {
   loadExcelLibrary,
   byId,
   getCourseStyle,
+  COURSE_STYLES,
   DEFAULT_COURSE_STYLE,
   SCHEDULE_EXPORT_ROWS,
   SCHEDULE_LEGEND_LEFT,
@@ -82,40 +83,194 @@ export function desenharLegenda(doc, startY, course) {
   SCHEDULE_LEGEND_RIGHT.forEach((line, i) => doc.text(line, 85, startY + lineHeight * (i + 1)));
 }
 
+// ---------------------------------------------------------------------------
+// Quadro geral: todas as turmas e todos os dias em uma única folha A3.
+// Um bloco por dia (dia na vertical à esquerda, 1º a 9º tempo nas linhas) e
+// as turmas nas colunas, agrupadas por curso com a borda na cor do curso.
+// ---------------------------------------------------------------------------
+const QUADRO = { margem: 8, topo: 15, rodape: 7, intervalo: 2.4, colDia: 7, colTempo: 7, grupo: 4.6, serie: 4.2 };
+const COR_FC = [254, 240, 138];
+const COR_LINHA = [148, 163, 184];
+const COR_TEXTO = [15, 23, 42];
+
+const clarear = (rgb, fator = 0.88) => rgb.map((v) => Math.round(v + (255 - v) * fator));
+
+/** "2º Informática A" → "2º A"; mantém o nome se não sobrar nada. */
+export function rotuloTurmaQuadro(nome = "", curso = DEFAULT_COURSE_STYLE) {
+  if (!curso.match) return String(nome).trim();
+  const resto = String(nome).split(/\s+/).filter((parte) => parte && !curso.match.test(parte)).join(" ").trim();
+  return resto || String(nome).trim();
+}
+
+/** Agrupa as turmas por curso, na ordem dos cursos e mantendo a ordem recebida dentro de cada um. */
+export function agruparTurmasQuadro(turmaIds, turmas) {
+  const chaves = ["adm", "eletro", "enfermagem", "informatica"];
+  const ordem = [...chaves.map((chave) => COURSE_STYLES.find((curso) => curso.key === chave)).filter(Boolean), ...COURSE_STYLES.filter((curso) => !chaves.includes(curso.key)), DEFAULT_COURSE_STYLE];
+  const grupos = ordem.map((curso) => ({ curso, turmas: [] }));
+  turmaIds.forEach((turmaId) => {
+    const nome = byId(turmas, turmaId)?.nome || "Turma";
+    const curso = getCourseStyle(nome);
+    grupos[ordem.indexOf(curso)].turmas.push({ id: turmaId, nome, rotulo: rotuloTurmaQuadro(nome, curso) });
+  });
+  return grupos.filter((grupo) => grupo.turmas.length);
+}
+
+const NOME_CURSO_QUADRO = { adm: "ADMINISTRAÇÃO", enfermagem: "ENFERMAGEM", eletro: "ELETROTÉCNICA", informatica: "INFORMÁTICA", outros: "OUTRAS TURMAS" };
+
+function textoCentro(doc, texto, x, y, largura, altura) {
+  doc.text(texto, x + largura / 2, y + altura / 2, { align: "center", baseline: "middle" });
+}
+
+/** Escolhe um tamanho de fonte único em que todas as aulas caibam na largura da coluna. */
+function fonteQueCabe(doc, rotulos, largura, maximo = 6.6, minimo = 4.4) {
+  let tamanho = maximo;
+  doc.setFont("helvetica", "bold");
+  const maior = rotulos.reduce((acc, rotulo) => Math.max(acc, doc.getStringUnitWidth(rotulo)), 0);
+  if (maior > 0) tamanho = Math.min(maximo, ((largura - 2.4) * 72) / 25.4 / maior);
+  return Math.max(minimo, tamanho);
+}
+
+export function desenharQuadroGeral(doc, { turmaIds, turmas, grid, titulo, logo, rodape }) {
+  const largura = doc.internal.pageSize.getWidth();
+  const altura = doc.internal.pageSize.getHeight();
+  const { margem, topo, intervalo, colDia, colTempo } = QUADRO;
+  const grupos = agruparTurmasQuadro(turmaIds, turmas);
+  const colunas = grupos.flatMap((grupo) => grupo.turmas.map((turma) => ({ ...turma, curso: grupo.curso })));
+  if (!colunas.length) throw new Error("Nenhuma turma para exportar.");
+
+  // Título
+  if (logo) doc.addImage(logo, "PNG", margem, 3.2, 9, 9);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12.5);
+  doc.setTextColor(...COR_TEXTO);
+  doc.text(titulo, largura / 2, 9.4, { align: "center" });
+
+  const larguraTurma = (largura - margem * 2 - colDia - colTempo) / colunas.length;
+  const rotulosAulas = [];
+  colunas.forEach((coluna) => (grid[String(coluna.id)] || []).forEach((aula) => rotulosAulas.push(cellLabelPdf(aula))));
+  const fonteAula = fonteQueCabe(doc, rotulosAulas, larguraTurma);
+
+  const disponivel = altura - topo - QUADRO.rodape - intervalo * (WEEK_DAYS.length - 1);
+  const alturaBloco = disponivel / WEEK_DAYS.length;
+  const alturaLinha = (alturaBloco - QUADRO.grupo - QUADRO.serie) / 9;
+  const xTurmas = margem + colDia + colTempo;
+
+  WEEK_DAYS.forEach((dia, indiceDia) => {
+    const y0 = topo + indiceDia * (alturaBloco + intervalo);
+    const yLinhas = y0 + QUADRO.grupo + QUADRO.serie;
+    doc.setLineWidth(0.15);
+    doc.setDrawColor(...COR_LINHA);
+
+    // Cabeçalho do bloco: cursos e séries
+    let x = xTurmas;
+    grupos.forEach((grupo) => {
+      const w = larguraTurma * grupo.turmas.length;
+      doc.setFillColor(...clarear(grupo.curso.rgb));
+      doc.setDrawColor(...grupo.curso.rgb);
+      doc.setLineWidth(0.7);
+      doc.rect(x + 0.45, y0 + 0.45, w - 0.9, QUADRO.grupo - 0.9, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.8);
+      doc.setTextColor(...COR_TEXTO);
+      textoCentro(doc, NOME_CURSO_QUADRO[grupo.curso.key] || grupo.curso.label.toUpperCase(), x, y0, w, QUADRO.grupo);
+      grupo.turmas.forEach((turma, i) => {
+        doc.setFontSize(6.4);
+        textoCentro(doc, turma.rotulo, x + i * larguraTurma, y0 + QUADRO.grupo, larguraTurma, QUADRO.serie);
+      });
+      x += w;
+    });
+
+    // Coluna do dia (letras na vertical) e dos tempos
+    doc.setLineWidth(0.15);
+    doc.setDrawColor(...COR_LINHA);
+    const letras = dia.replace("-feira", "").toUpperCase().split("");
+    const alturaDia = alturaBloco - QUADRO.grupo;
+    const passo = Math.min(3.1, (alturaDia - 4) / letras.length);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.4);
+    doc.setTextColor(...COR_TEXTO);
+    letras.forEach((letra, i) => {
+      const yLetra = y0 + QUADRO.grupo + alturaDia / 2 - (passo * (letras.length - 1)) / 2 + i * passo;
+      doc.text(letra, margem + colDia / 2, yLetra, { align: "center", baseline: "middle" });
+    });
+
+    for (let slot = 1; slot <= 9; slot += 1) {
+      const y = yLinhas + (slot - 1) * alturaLinha;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.2);
+      doc.setTextColor(...COR_TEXTO);
+      textoCentro(doc, `${slot}º`, margem + colDia, y, colTempo, alturaLinha);
+      colunas.forEach((coluna, i) => {
+        const aula = aulaNoHorario(grid[String(coluna.id)] || [], dia, slot);
+        if (!aula) return;
+        const xc = xTurmas + i * larguraTurma;
+        if (aula.tipo === "FC") {
+          doc.setFillColor(...COR_FC);
+          doc.rect(xc, y, larguraTurma, alturaLinha, "F");
+        }
+        doc.setFontSize(fonteAula);
+        doc.setTextColor(...COR_TEXTO);
+        doc.text(cellLabelPdf(aula), xc + 1.2, y + alturaLinha / 2, { baseline: "middle", maxWidth: larguraTurma - 2 });
+      });
+    }
+
+    // Grade: linhas finas e contorno mais forte do bloco
+    doc.setDrawColor(...COR_LINHA);
+    doc.setLineWidth(0.12);
+    for (let linha = 0; linha <= 9; linha += 1) {
+      const y = yLinhas + linha * alturaLinha;
+      doc.line(margem + colDia, y, largura - margem, y);
+    }
+    doc.line(xTurmas, y0 + QUADRO.grupo, largura - margem, y0 + QUADRO.grupo);
+    for (let i = 0; i <= colunas.length; i += 1) {
+      const xl = xTurmas + i * larguraTurma;
+      doc.line(xl, y0 + QUADRO.grupo, xl, yLinhas + 9 * alturaLinha);
+    }
+    doc.line(margem + colDia, y0 + QUADRO.grupo, margem + colDia, yLinhas + 9 * alturaLinha);
+    doc.setDrawColor(...COR_TEXTO);
+    doc.setLineWidth(0.45);
+    doc.rect(margem, y0 + QUADRO.grupo, largura - margem * 2, alturaBloco - QUADRO.grupo);
+    doc.line(margem + colDia, y0 + QUADRO.grupo, margem + colDia, y0 + alturaBloco);
+    doc.line(xTurmas, y0 + QUADRO.grupo, xTurmas, y0 + alturaBloco);
+    doc.line(margem + colDia, yLinhas, largura - margem, yLinhas);
+  });
+
+  if (rodape) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(rodape, margem, altura - 3);
+    doc.text("FC em destaque amarelo", largura - margem, altura - 3, { align: "right" });
+  }
+}
+
+const dataCurta = (data = new Date()) => data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+
 /**
  * Monta o PDF do horário.
- * mode: "unified" (todas as turmas em sequência) ou separado (uma por página).
+ * mode: "unified" (quadro geral numa folha A3), "separated"/"course" (uma página por turma).
  * turmaIds já vem filtrado e ordenado pela tela.
  */
-export async function gerarPdfHorario({ mode = "separated", turmaIds, turmas, grid, config, schoolName, logo, bibliotecas }) {
+export async function gerarPdfHorario({ mode = "separated", turmaIds, turmas, grid, config, schoolName, logo, bibliotecas, emitidoEm = new Date() }) {
   const { jsPDF, autoTable } = bibliotecas || (await loadPdfLibraries());
   const semesterLabel = `${config.ano_letivo} · ${config.semestre}º semestre`;
-  const doc = new jsPDF("l", "mm", "a4");
-  const pageHeight = doc.internal.pageSize.getHeight();
   const nomeTurma = (turmaId) => byId(turmas, turmaId)?.nome || "Turma";
   const aulasDa = (turmaId) => grid[String(turmaId)] || [];
-  const cabecalho = () => desenharCabecalhoPdf(doc, { schoolName, semesterLabel, logo });
 
   if (mode === "unified") {
-    let cursorY = PDF_TOP_MARGIN;
-    cabecalho();
-    turmaIds.forEach((turmaId, index) => {
-      if (index > 0 && cursorY + 88 > pageHeight - PDF_FOOTER_HEIGHT) {
-        doc.addPage();
-        cabecalho();
-        cursorY = PDF_TOP_MARGIN;
-      }
-      cursorY = desenharTabelaTurma(doc, { turmaNome: nomeTurma(turmaId), aulas: aulasDa(turmaId), startY: cursorY, compact: true, autoTable }) + 8;
-    });
-    desenharLegenda(doc, Math.min(cursorY + 3, pageHeight - 38), DEFAULT_COURSE_STYLE);
-  } else {
-    turmaIds.forEach((turmaId, index) => {
-      if (index > 0) doc.addPage();
-      cabecalho();
-      const finalY = desenharTabelaTurma(doc, { turmaNome: nomeTurma(turmaId), aulas: aulasDa(turmaId), startY: PDF_TOP_MARGIN, autoTable });
-      desenharLegenda(doc, finalY + 8, getCourseStyle(byId(turmas, turmaId)?.nome));
-    });
+    const doc = new jsPDF("l", "mm", "a3");
+    const titulo = `${String(schoolName || "Escola").toUpperCase()} – HORÁRIO ${config.ano_letivo}.${config.semestre} (${dataCurta(emitidoEm)})`;
+    desenharQuadroGeral(doc, { turmaIds, turmas, grid, titulo, logo, rodape: `LogZélia · ${config.nome || "Horário"}` });
+    return doc;
   }
+
+  const doc = new jsPDF("l", "mm", "a4");
+  turmaIds.forEach((turmaId, index) => {
+    if (index > 0) doc.addPage();
+    desenharCabecalhoPdf(doc, { schoolName, semesterLabel, logo });
+    const finalY = desenharTabelaTurma(doc, { turmaNome: nomeTurma(turmaId), aulas: aulasDa(turmaId), startY: PDF_TOP_MARGIN, autoTable });
+    desenharLegenda(doc, finalY + 8, getCourseStyle(byId(turmas, turmaId)?.nome));
+  });
   for (let page = 1; page <= doc.getNumberOfPages(); page += 1) {
     doc.setPage(page);
     desenharRodapePdf(doc, config.nome);

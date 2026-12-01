@@ -48,7 +48,7 @@ export const SCHEDULE_LEGEND_RIGHT = ['13h00 - 6º TEMPO','13h50 - 7º TEMPO','1
 export const PDF_EXPORT_MODES = [
   { value: 'separated', title: 'Todos separados', description: 'Uma página por turma.' },
   { value: 'course', title: 'Somente por curso', description: 'Escolha um curso e gere somente as turmas dele.' },
-  { value: 'unified', title: 'Todos em uma única página', description: 'Junta as turmas respeitando o espaço disponível.' },
+  { value: 'unified', title: 'Todos em uma única página', description: 'Quadro geral em A3: todas as turmas e dias numa folha só.' },
 ];
 
 export const PDF_FOOTER_HEIGHT = 7;

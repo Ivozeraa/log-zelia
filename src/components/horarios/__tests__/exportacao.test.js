@@ -5,7 +5,7 @@ import ExcelJS from "exceljs";
 
 vi.mock("../../../utils/pdfFooterPatch", () => ({ addPdfFooter: vi.fn() }));
 
-import { gerarPdfHorario, gerarExcelHorario } from "../exportacao";
+import { gerarPdfHorario, gerarExcelHorario, agruparTurmasQuadro, rotuloTurmaQuadro } from "../exportacao";
 
 const turmas = [
   { id: "t1", nome: "1º Enfermagem" },
@@ -24,9 +24,24 @@ describe("exportação do horário", () => {
     expect(doc.getNumberOfPages()).toBe(2);
   });
 
-  it("PDF unificado: turmas em sequência na mesma página", async () => {
-    const doc = await gerarPdfHorario({ mode: "unified", turmaIds: ["t1", "t2"], turmas, grid, config, schoolName: "EEEP", bibliotecas });
+  it("PDF unificado: quadro geral em uma única folha A3", async () => {
+    const doc = await gerarPdfHorario({ mode: "unified", turmaIds: ["t1", "t2"], turmas, grid, config, schoolName: "EEEP Teste", bibliotecas, emitidoEm: new Date(2027, 0, 30) });
     expect(doc.getNumberOfPages()).toBe(1);
+    expect(Math.round(doc.internal.pageSize.getWidth())).toBe(420);
+    const conteudo = doc.output();
+    expect(conteudo).toContain("EEEP TESTE");
+    expect(conteudo).toContain("2027.1");
+    expect(conteudo).toContain("30/01/2027");
+    expect(conteudo).toContain("BIOLOGIA - ANA");
+    expect(conteudo).toContain("FC - BRUNO");
+  });
+
+  it("quadro geral: agrupa por curso na ordem do modelo e abrevia a turma", () => {
+    const lista = [{ id: "a", nome: "1º Informática" }, { id: "b", nome: "2º Administração" }, { id: "c", nome: "3º Eletrotécnica A" }, { id: "d", nome: "1º Enfermagem" }];
+    const grupos = agruparTurmasQuadro(["a", "b", "c", "d"], lista);
+    expect(grupos.map((g) => g.curso.key)).toEqual(["adm", "eletro", "enfermagem", "informatica"]);
+    expect(grupos[1].turmas[0].rotulo).toBe("3º A");
+    expect(rotuloTurmaQuadro("Turma extra")).toBe("Turma extra");
   });
 
   it("Excel: uma aba por turma, com nome de aba válido e as aulas nas células", async () => {
