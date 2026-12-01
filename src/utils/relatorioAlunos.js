@@ -1,7 +1,6 @@
 // Relatório de ocorrências por aluno (Gestão de Alunos): linhas, planilha
 // e fichas individuais em PDF. Sem estado do React, para poder ser testado.
-import { addPdfFooter } from "./pdfFooterPatch";
-import { drawFittedPdfText } from "./alunosArquivos";
+import { COR, MARGEM, cabecalho, cabecalhoContinuacao, carregarImagem, cartoes, dataHoraAgora, estiloTabela, rodape, seloNaCelula, tituloSecao } from "./pdf/tema";
 
 const carregarPdf = () => Promise.all([import("jspdf"), import("jspdf-autotable")])
   .then(([{ jsPDF }, { default: autoTable }]) => ({ jsPDF, autoTable }));
@@ -82,157 +81,127 @@ export function montarCsvRelatorio(rows) {
   return csv;
 }
 
-/** Fichas individuais em PDF (uma por aluno). Devolve o documento. */
-export async function gerarPdfFichas(rows, { logo, bibliotecas } = {}) {
+const formatarDataFicha = (valor) => {
+  if (!valor || valor === "—") return "—";
+  const [ano, mes, dia] = String(valor).split("T")[0].split("-");
+  return dia && mes && ano ? `${dia}/${mes}/${ano}` : String(valor);
+};
+
+const TOM_SITUACAO = { suspenso: "vermelho", expulso: "vermelho", transferido: "cinza", inativo: "cinza" };
+const rotuloSituacao = (s) => {
+  const t = String(s || "normal").toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/**
+ * Fichas individuais em PDF (uma por aluno). Devolve o documento.
+ * logo/faixa: data URL ou URL do Vite (carregadas aqui se necessário).
+ */
+export async function gerarPdfFichas(rows, { logo, faixa, bibliotecas } = {}) {
   const { jsPDF, autoTable } = bibliotecas || await carregarPdf();
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 40;
-  const today = new Date().toLocaleDateString("pt-BR");
-  const reportTitle = "FICHA INDIVIDUAL DE OCORRÊNCIAS";
-  const students = new Map();
+  const paraDataUrl = async (img) => (!img || String(img).startsWith("data:") ? img || null : carregarImagem(img));
+  const faixaUrl = faixa === undefined && !bibliotecas ? (await import("../assets/images/topo_mini.png")).default : faixa;
+  const [logoPdf, faixaPdf] = await Promise.all([paraDataUrl(logo), paraDataUrl(faixaUrl)]);
 
-  rows.forEach((row) => {
-    if (!students.has(row.aluno_id)) {
-      students.set(row.aluno_id, { ...row, ocorrencias: [] });
-    }
-    if (row.data_ocorrido !== "—" || row.descricao !== "Sem ocorrências") {
-      students.get(row.aluno_id).ocorrencias.push(row);
-    }
-  });
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const largura = doc.internal.pageSize.getWidth();
+  const emitido = dataHoraAgora();
+  const alunos = new Map();
+  for (const row of rows) {
+    if (!alunos.has(row.aluno_id)) alunos.set(row.aluno_id, { ...row, ocorrencias: [] });
+    if (row.data_ocorrido !== "—" || row.descricao !== "Sem ocorrências") alunos.get(row.aluno_id).ocorrencias.push(row);
+  }
+  const lista = Array.from(alunos.values());
 
-  const studentList = Array.from(students.values());
-  const drawHeader = (schoolName, continuation = false) => {
-    doc.setFillColor(35, 146, 74);
-    doc.rect(0, 0, pageWidth, 8, "F");
-    try {
-      if (logo) doc.addImage(logo, "PNG", margin, 18, 48, 48);
-    } catch (error) {
-      console.warn("Logo da escola não pôde ser adicionada ao relatório:", error);
-    }
-    doc.setTextColor(15, 23, 42);
-    doc.setFont("helvetica", "bold");
-    drawFittedPdfText(doc, schoolName || "Instituição de ensino", {
-      x: margin + 60, y: 32, maxWidth: 250, fontSize: 12, minFontSize: 8,
-    });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    doc.text("LogView • Gestão escolar", margin + 60, 48);
-    doc.text(`Emitido em ${today}`, margin + 60, 62);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(22, 101, 52);
-    doc.text(continuation ? "HISTÓRICO DE OCORRÊNCIAS (continuação)" : reportTitle, pageWidth - margin, 34, { align: "right" });
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.8);
-    doc.line(margin, 78, pageWidth - margin, 78);
-  };
-
-  studentList.forEach((student, studentIndex) => {
-    if (studentIndex > 0) doc.addPage();
-    const schoolName = student.escola || "Instituição de ensino";
-    drawHeader(schoolName);
-
-    let y = 100;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.setTextColor(15, 23, 42);
-    doc.text("IDENTIFICAÇÃO DO ALUNO", margin, y);
-    y += 12;
-
-    autoTable(doc, {
-      startY: y,
-      margin: { left: margin, right: margin, top: 92, bottom: 58 },
-      theme: "grid",
-      head: [],
-      body: [
-        ["Aluno(a)", student.aluno_nome || "—", "Matrícula", student.matricula || "—"],
-        ["Série/Turma", student.turma || "—", "Escola", student.escola || "—"],
-        ["Situação atual", String(student.status || "normal").toUpperCase(), "Data do relatório", today],
+  lista.forEach((aluno, indice) => {
+    if (indice > 0) doc.addPage();
+    const escola = aluno.escola || "Instituição de ensino";
+    let y = cabecalho(doc, {
+      rotulo: "LogZélia · Ficha individual",
+      titulo: "Ficha de ocorrências do aluno",
+      subtitulo: escola,
+      logo: logoPdf,
+      metas: [
+        { rotulo: "Emitido em", valor: emitido },
+        ...(lista.length > 1 ? [{ rotulo: "Ficha", valor: `${indice + 1} de ${lista.length}` }] : []),
       ],
-      styles: { font: "helvetica", fontSize: 9, cellPadding: 7, lineColor: [148, 163, 184], lineWidth: 0.6, textColor: [30, 41, 59], overflow: "linebreak" },
-      columnStyles: { 0: { cellWidth: 78, fontStyle: "bold", fillColor: [241, 245, 249] }, 1: { cellWidth: 175 }, 2: { cellWidth: 78, fontStyle: "bold", fillColor: [241, 245, 249] }, 3: { cellWidth: "auto" } },
     });
 
-    y = doc.lastAutoTable.finalY + 22;
+    // Cartão do aluno
+    doc.setFillColor(...COR.fundo);
+    doc.setDrawColor(...COR.linha);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(MARGEM, y, largura - 2 * MARGEM, 21, 2.5, 2.5, "FD");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.setTextColor(15, 23, 42);
-    doc.text("HISTÓRICO DISCIPLINAR", margin, y);
-    y += 8;
+    doc.setFontSize(13);
+    doc.setTextColor(...COR.texto);
+    doc.text(String(aluno.aluno_nome || "—"), MARGEM + 5, y + 8.5, { maxWidth: largura - 2 * MARGEM - 45 });
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(...COR.suave);
+    doc.text([`Matrícula ${aluno.matricula || "—"}`, aluno.turma || "—"].join("   ·   "), MARGEM + 5, y + 15);
+    doc.setFontSize(6.5);
+    doc.setTextColor(...COR.apagado);
+    doc.text("SITUAÇÃO ATUAL", largura - MARGEM - 5, y + 7.5, { align: "right" });
+    const situacao = rotuloSituacao(aluno.status);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(6.8);
+    const wSelo = doc.getTextWidth(situacao) + 6;
+    seloNaCelula(doc, { x: largura - MARGEM - 5 - wSelo, y: y + 10, width: wSelo, height: 6 }, situacao, TOM_SITUACAO[String(aluno.status || "").toLowerCase()] || "verde");
+    y += 27;
 
-    const history = [...student.ocorrencias].sort((a, b) => {
-      const dateA = new Date(a.data_ocorrido).getTime() || 0;
-      const dateB = new Date(b.data_ocorrido).getTime() || 0;
-      return dateA - dateB;
-    });
+    const historico = [...aluno.ocorrencias].sort((a, b) => (new Date(a.data_ocorrido).getTime() || 0) - (new Date(b.data_ocorrido).getTime() || 0));
+    const suspensoes = historico.filter((h) => String(h.categoria || "").toLowerCase().includes("suspens")).length;
+    y = cartoes(doc, y, [
+      { rotulo: "Ocorrências", valor: historico.length - suspensoes, tom: historico.length - suspensoes ? "azul" : undefined },
+      { rotulo: "Suspensões", valor: suspensoes, tom: suspensoes ? "vermelho" : undefined },
+      { rotulo: "Primeiro registro", valor: formatarDataFicha(historico[0]?.data_ocorrido) },
+      { rotulo: "Último registro", valor: formatarDataFicha(historico.at(-1)?.data_ocorrido) },
+    ], { altura: 15 });
 
-    const formatDate = (value) => {
-      if (!value || value === "—") return "data não disponível";
-      const date = new Date(value);
-      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("pt-BR");
-    };
-    const historyRows = history.length
-      ? history.map((item) => {
-          const category = String(item.categoria || "").toLowerCase();
-          const isSuspension = category.includes("suspens");
-          const recordType = isSuspension ? "Suspensão" : "Ocorrência";
-          const type = item.tipo && item.tipo !== "—"
-            ? String(item.tipo).charAt(0).toLocaleUpperCase("pt-BR") + String(item.tipo).slice(1)
-            : "Não especificado";
-          const description = isSuspension && item.ocorrencia_origem_id
-            ? `Suspensão decorrente da ocorrência registrada em ${formatDate(item.data_ocorrido)}.`
-            : item.descricao || "Sem descrição registrada";
-          return [
-            formatDate(item.data_ocorrido),
-            recordType,
-            type,
-            item.professor_nome || "Não informado",
-            description,
-          ];
+    y = tituloSecao(doc, "Histórico disciplinar", y + 1, { detalhe: `${historico.length} registro(s)` });
+
+    const linhas = historico.length
+      ? historico.map((item) => {
+          const suspensao = String(item.categoria || "").toLowerCase().includes("suspens");
+          const tipo = item.tipo && item.tipo !== "—" ? String(item.tipo).charAt(0).toLocaleUpperCase("pt-BR") + String(item.tipo).slice(1) : "—";
+          const descricao = suspensao && item.ocorrencia_origem_id
+            ? `Suspensão decorrente da ocorrência registrada em ${formatarDataFicha(item.data_ocorrido)}.`
+            : item.descricao || "Sem descrição registrada.";
+          return [formatarDataFicha(item.data_ocorrido), suspensao ? "Suspensão" : "Ocorrência", tipo, item.professor_nome || "Não informado", descricao];
         })
-      : [["—", "Sem registros", "—", "—", "Não há ocorrências disponíveis para este aluno no período consultado."]];
+      : [];
 
+    if (!linhas.length) {
+      doc.setFillColor(...COR.fundo);
+      doc.roundedRect(MARGEM, y + 1, largura - 2 * MARGEM, 16, 2.5, 2.5, "F");
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(...COR.suave);
+      doc.text("Nenhuma ocorrência registrada para este aluno no período consultado.", largura / 2, y + 10.5, { align: "center" });
+      return;
+    }
+
+    const base = estiloTabela({ tamanho: 8.2, paginaSeguinte: () => cabecalhoContinuacao(doc, { titulo: aluno.aluno_nome, subtitulo: "Ficha de ocorrências (continuação)" }) });
     autoTable(doc, {
-      startY: y,
-      margin: { left: margin, right: margin, top: 92, bottom: 58 },
-      head: [["Data", "Registro", "Tipo", "Professor responsável", "Descrição do ocorrido"]],
-      body: historyRows,
-      styles: { font: "helvetica", fontSize: 9.5, cellPadding: 7, lineColor: [203, 213, 225], lineWidth: 0.5, textColor: [30, 41, 59], overflow: "linebreak", valign: "middle", halign: "center" },
-      headStyles: { fillColor: [35, 146, 74], textColor: [255, 255, 255], fontStyle: "bold", fontSize: 9.5, cellPadding: 7 },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
+      ...base,
+      startY: y + 1,
+      head: [["Data", "Registro", "Tipo", "Professor(a)", "Descrição"]],
+      body: linhas,
       columnStyles: {
-        0: { cellWidth: 68, halign: "center", noWrap: true },
-        1: { cellWidth: 68, fontStyle: "bold", halign: "center" },
-        2: { cellWidth: 76, halign: "center" },
-        3: { cellWidth: 100, halign: "center" },
-        4: { cellWidth: "auto", halign: "justify", valign: "top", cellPadding: { top: 7, right: 8, bottom: 7, left: 8 } },
+        0: { cellWidth: 21, fontStyle: "bold" },
+        1: { cellWidth: 24, halign: "center" },
+        2: { cellWidth: 24, textColor: COR.suave },
+        3: { cellWidth: 32, textColor: COR.suave },
+        4: { cellWidth: "auto" },
       },
-      didParseCell: (data) => {
-        if (data.section === "body" && data.column.index === 1) {
-          data.cell.styles.textColor = String(data.cell.raw).toLowerCase().includes("suspensão")
-            ? [185, 28, 28]
-            : [22, 101, 52];
-        }
-      },
-      didDrawPage: (data) => {
-        if (data.pageNumber > 1) drawHeader(schoolName, true);
+      didParseCell: (d) => { if (d.section === "body" && d.column.index === 1) d.cell.text = [""]; },
+      didDrawCell: (d) => {
+        if (d.section === "body" && d.column.index === 1) seloNaCelula(doc, d.cell, String(d.cell.raw), d.cell.raw === "Suspensão" ? "vermelho" : "azul");
       },
     });
-
-    const finalY = doc.lastAutoTable.finalY + 24;
-    if (finalY < pageHeight - 80) {
-      doc.setDrawColor(148, 163, 184);
-      doc.line(margin, finalY, pageWidth - margin, finalY);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(100, 116, 139);
-      doc.text("Documento gerado pelo LogZélia a partir dos registros disponíveis no sistema.", margin, finalY + 14);
-    }
   });
 
-  if (!bibliotecas) await addPdfFooter(doc);
+  rodape(doc, { texto: "LogZélia · documento gerado a partir dos registros do sistema", faixa: faixaPdf });
   return doc;
 }

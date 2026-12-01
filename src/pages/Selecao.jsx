@@ -101,7 +101,7 @@ export function Selecao() {
         const filtrosTexto = lista.length === dados.candidatos.length ? `${lista.length} inscrições` : `${lista.length} de ${dados.candidatos.length} inscrições (filtradas)`;
         const doc = construirPdfInscricoes({
           processo: dados.estrutura.processo, estrutura: dados.estrutura, candidatos: lista, documentacao: dados.documentacao,
-          classificacao: dados.previa.resultado?.candidatos, escolaNome, logo: await carregarLogo(), filtroDescricao: filtrosTexto,
+          classificacao: dados.previa.resultado?.candidatos, escolaNome, logo: await carregarLogo(), faixaRodape: await carregarLogo(topoMini), filtroDescricao: filtrosTexto,
         });
         doc.save(`${nome}.pdf`);
       }

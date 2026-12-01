@@ -7,6 +7,7 @@ import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { construirPdfResultadoOficial } from "./pdfResultado.js";
+import { cabecalho, cabecalhoContinuacao, cartoes, dataHoraAgora, estiloTabela, rodape, seloNaCelula, tituloSecao } from "../pdf/tema.js";
 import { COMPONENTES, ANOS, calcularMedias, formatarData, formatarMedia, mergeRegras, SITUACOES_INSCRICAO, SITUACOES_DOCUMENTACAO, SITUACOES_CLASSIFICACAO } from "./regras.js";
 
 const VERDE = "FF15803D";
@@ -220,70 +221,86 @@ function etapaLabel(snapshot) {
   return "Prévia (não publicada)";
 }
 
-function cabecalhoPdf(doc, { titulo, subtitulo, escola, logo }) {
-  const w = doc.internal.pageSize.getWidth();
-  doc.setFillColor(21, 128, 61);
-  doc.rect(0, 0, w, 22, "F");
-  if (logo) {
-    try { doc.addImage(logo, "PNG", 10, 3, 16, 16); } catch { /* logo opcional */ }
-  }
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.text(titulo, logo ? 30 : 10, 10);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text([escola, subtitulo].filter(Boolean).join(" · "), logo ? 30 : 10, 16);
-  doc.setTextColor(15, 23, 42);
-}
-
-function rodapePdf(doc, texto) {
-  const total = doc.getNumberOfPages();
-  for (let i = 1; i <= total; i += 1) {
-    doc.setPage(i);
-    const w = doc.internal.pageSize.getWidth();
-    const h = doc.internal.pageSize.getHeight();
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text(texto, 10, h - 6);
-    doc.text(`Página ${i} de ${total}`, w - 10, h - 6, { align: "right" });
-  }
-}
-
 /** PDF do resultado no modelo oficial da escola (ver pdfResultado.js). */
 export function construirPdfResultado({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura, faixaRodape }) {
   return construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura, faixaRodape });
 }
 
+const TOM_PDF = { green: "verde", amber: "ambar", red: "vermelho", blue: "azul", sky: "azul", violet: "violeta", slate: "cinza" };
+const modalidadeCurta = (nome = "") => String(nome)
+  .replace("Ampla Concorrência", "Ampla")
+  .replace("Residência na Região", "Bairro")
+  .replace("Pessoa com Deficiência", "PCD")
+  .replace(" — Rede ", " · ");
+
 /** Relatório de inscrições: situação de documentação e inscrição por candidato. */
-export function construirPdfInscricoes({ processo, estrutura, candidatos, documentacao = {}, classificacao = null, escolaNome, logo, filtroDescricao }) {
+export function construirPdfInscricoes({ processo, estrutura, candidatos, documentacao = {}, classificacao = null, escolaNome, logo, faixaRodape, filtroDescricao }) {
   const regras = mergeRegras(processo?.regras);
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  cabecalhoPdf(doc, { titulo: `${processo?.nome || "Processo seletivo"} — Relatório de inscrições`, subtitulo: filtroDescricao || `${candidatos.length} candidato(s)`, escola: escolaNome, logo });
+  const titulo = "Relatório de inscrições";
+  const subtitulo = [processo?.nome || "Processo seletivo", escolaNome].filter(Boolean).join(" · ");
+  let y = cabecalho(doc, {
+    rotulo: "LogZélia · Seleção de estudantes",
+    titulo,
+    subtitulo,
+    logo,
+    metas: [
+      { rotulo: "Emitido em", valor: dataHoraAgora() },
+      { rotulo: "Recorte", valor: filtroDescricao || `${candidatos.length} inscrições` },
+    ],
+  });
+
+  const situacaoDoc = (c) => documentacao[c.id]?.situacao;
+  const situacaoCls = (c) => classificacao?.[c.id]?.situacao || "sem_classificacao";
+  y = cartoes(doc, y, [
+    { rotulo: "Inscrições", valor: candidatos.length },
+    { rotulo: "Deferidas", valor: candidatos.filter((c) => c.situacao_inscricao === "deferida").length, tom: "verde" },
+    { rotulo: "Em análise", valor: candidatos.filter((c) => c.situacao_inscricao === "em_analise").length, tom: "ambar" },
+    { rotulo: "Documentação pendente", valor: candidatos.filter((c) => situacaoDoc(c) && situacaoDoc(c) !== "completa").length, tom: "vermelho" },
+    { rotulo: "Classificados (prévia)", valor: candidatos.filter((c) => situacaoCls(c) === "aprovado").length, tom: "azul" },
+  ]);
+  y = tituloSecao(doc, "Inscrições", y + 1, { detalhe: `${candidatos.length} registro(s)` });
+
   const cursoNome = Object.fromEntries(estrutura.cursos.map((c) => [c.id, c.nome]));
   const modNome = Object.fromEntries(estrutura.modalidades.map((m) => [m.codigo, m.nome]));
+  const SELOS = { 6: SITUACOES_DOCUMENTACAO, 7: SITUACOES_INSCRICAO, 9: SITUACOES_CLASSIFICACAO };
+  const chaves = (c) => ({ 6: situacaoDoc(c), 7: c.situacao_inscricao, 9: situacaoCls(c) });
+  const base = estiloTabela({ tamanho: 7.6, paginaSeguinte: () => cabecalhoContinuacao(doc, { titulo, subtitulo }) });
   autoTable(doc, {
-    startY: 28,
-    head: [["Insc.", "Nome", "Nasc.", "Curso", "Modalidade", "Doc. recebida", "Documentação", "Inscrição", "Média", "Classificação"]],
+    ...base,
+    startY: y + 1,
+    head: [["Nº", "Nome", "Nasc.", "Curso", "Modalidade", "Doc. recebida", "Documentação", "Inscrição", "Média", "Classificação"]],
     body: candidatos.map((c) => {
       const calc = calcularMedias(c.notas, regras);
-      const cls = classificacao?.[c.id];
+      const k = chaves(c);
       return [
-        c.numero_inscricao, c.nome, formatarData(c.data_nascimento), cursoNome[c.curso_id] || "",
-        modNome[c.modalidade_codigo] || c.modalidade_codigo, formatarData(c.data_recebimento_documentacao),
-        SITUACOES_DOCUMENTACAO[documentacao[c.id]?.situacao]?.label || "—",
-        SITUACOES_INSCRICAO[c.situacao_inscricao]?.label || c.situacao_inscricao,
-        formatarMedia(calc.media, regras.casas_decimais_exibicao),
-        SITUACOES_CLASSIFICACAO[cls?.situacao || "sem_classificacao"]?.label,
+        String(c.numero_inscricao).padStart(3, "0"), c.nome, formatarData(c.data_nascimento), cursoNome[c.curso_id] || "",
+        modalidadeCurta(modNome[c.modalidade_codigo] || c.modalidade_codigo), formatarData(c.data_recebimento_documentacao),
+        k[6] || "", k[7] || "", formatarMedia(calc.media, regras.casas_decimais_exibicao), k[9],
       ];
     }),
-    theme: "grid",
-    styles: { fontSize: 7.5, cellPadding: 1.3 },
-    headStyles: { fillColor: [21, 128, 61] },
-    columnStyles: { 0: { cellWidth: 11, halign: "center" }, 8: { halign: "right" } },
-    margin: { left: 8, right: 8 },
+    columnStyles: {
+      0: { cellWidth: 11, halign: "center", textColor: [71, 85, 105] },
+      1: { fontStyle: "bold" },
+      2: { cellWidth: 19, halign: "center", textColor: [71, 85, 105] },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 30, textColor: [71, 85, 105] },
+      5: { cellWidth: 20, halign: "center", textColor: [71, 85, 105] },
+      6: { cellWidth: 30, halign: "center" },
+      7: { cellWidth: 22, halign: "center" },
+      8: { cellWidth: 16, halign: "right", fontStyle: "bold" },
+      9: { cellWidth: 33, halign: "center" },
+    },
+    didParseCell: (d) => { if (d.section === "body" && SELOS[d.column.index]) d.cell.text = [""]; },
+    didDrawCell: (d) => {
+      const mapa = SELOS[d.column.index];
+      if (d.section !== "body" || !mapa) return;
+      const info = mapa[d.cell.raw];
+      if (info) seloNaCelula(doc, d.cell, info.label, TOM_PDF[info.tone] || "cinza");
+      else if (d.cell.raw) seloNaCelula(doc, d.cell, String(d.cell.raw), "cinza");
+    },
   });
-  rodapePdf(doc, `LogZélia · gerado em ${new Date().toLocaleString("pt-BR")}`);
+  rodape(doc, { texto: `LogZélia · ${subtitulo}`, faixa: faixaRodape });
   return doc;
 }
 

@@ -1,138 +1,93 @@
-const fitText = (doc, value, x, y, maxWidth, size, minSize, align = 'left') => {
-  const text = String(value || '')
-  let current = size
-  doc.setFontSize(current)
+import { cabecalho, cabecalhoContinuacao, cartoes, carregarImagem, dataHoraAgora, estiloTabela, rodape, seloNaCelula, tituloSecao } from './pdf/tema'
 
-  while (current > minSize && doc.getTextWidth(text) > maxWidth) {
-    current -= 0.5
-    doc.setFontSize(current)
-  }
-
-  doc.text(text, x, y, { align, maxWidth })
+const TOM_FUNCAO = {
+  'super admin': 'violeta',
+  diretor: 'verde',
+  coordenador: 'azul',
+  secretaria: 'ambar',
+  professor: 'cinza',
+}
+const tomDaFuncao = (funcao) => {
+  const f = String(funcao || '').toLowerCase()
+  return Object.entries(TOM_FUNCAO).find(([chave]) => f.includes(chave))?.[1] || 'cinza'
 }
 
 /**
  * Relatório de usuários (Gestão). Carregado sob demanda: jsPDF só entra no
  * navegador quando alguém exporta.
  * rows: [nome, email, função, escola, 'Sim'|'Não', criado em]
+ * imagens: { logo, faixa } em data URL (opcional; senão carrega as do sistema).
  */
-export async function gerarPdfUsuarios(rows, { salvar = true } = {}) {
-  const [{ jsPDF }, { default: autoTable }, { default: logoImg }] = await Promise.all([
+export async function gerarPdfUsuarios(rows, { salvar = true, imagens } = {}) {
+  const [{ jsPDF }, { default: autoTable }, logoUrl, faixaUrl] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
-    import('../assets/images/logoEEEP.png'),
+    imagens ? null : import('../assets/images/logoEEEP.png').then((m) => m.default),
+    imagens ? null : import('../assets/images/topo_mini.png').then((m) => m.default),
   ])
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-  const pageWidth = doc.internal.pageSize.getWidth()
-  const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 36
-  const today = new Date().toLocaleDateString('pt-BR')
-  const schools = [...new Set(rows.map((row) => String(row[3]).trim()).filter((name) => name && name !== '—'))]
-  const schoolName = schools.length === 1 ? schools[0] : 'Todas as escolas'
-  const title = 'RELATÓRIO DE USUÁRIOS'
+  const logo = imagens ? imagens.logo : await carregarImagem(logoUrl)
+  const faixa = imagens ? imagens.faixa : await carregarImagem(faixaUrl)
 
-  doc.setFillColor(35, 146, 74)
-  doc.rect(0, 0, pageWidth, 8, 'F')
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const escolas = [...new Set(rows.map((row) => String(row[3]).trim()).filter((nome) => nome && nome !== '—'))]
+  const escolaNome = escolas.length === 1 ? escolas[0] : 'Todas as escolas'
+  const titulo = 'Relatório de usuários'
 
-  try {
-    doc.addImage(logoImg, 'PNG', margin, 18, 56, 56)
-  } catch (error) {
-    console.warn('Logo da escola não pôde ser adicionada ao relatório:', error)
-  }
+  let y = cabecalho(doc, {
+    rotulo: 'LogZélia · Gestão de usuários',
+    titulo,
+    subtitulo: escolaNome,
+    logo,
+    metas: [
+      { rotulo: 'Emitido em', valor: dataHoraAgora() },
+      { rotulo: 'Usuários', valor: String(rows.length) },
+    ],
+  })
 
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(15, 23, 42)
-  fitText(doc, schoolName, margin + 70, 35, 225, 14, 9)
+  const contar = (trecho) => rows.filter((r) => String(r[2] || '').toLowerCase().includes(trecho)).length
+  y = cartoes(doc, y, [
+    { rotulo: 'Usuários', valor: rows.length },
+    { rotulo: 'Direção e coordenação', valor: contar('diretor') + contar('coordenador'), tom: 'verde' },
+    { rotulo: 'Professores', valor: contar('professor'), tom: 'azul' },
+    { rotulo: 'Secretaria', valor: contar('secretaria'), tom: 'ambar' },
+    { rotulo: 'Professores PDT', valor: rows.filter((r) => String(r[4]).toLowerCase() === 'sim').length, tom: 'violeta' },
+  ])
 
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(71, 85, 105)
-  doc.setFontSize(10)
-  doc.text('LogView • Gestão escolar', margin + 70, 53)
-  doc.text(`Emitido em ${today}`, margin + 70, 69)
+  y = tituloSecao(doc, 'Usuários cadastrados', y + 1, { detalhe: `${rows.length} registro(s)` })
 
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(22, 101, 52)
-  fitText(doc, title, pageWidth - margin, 35, 220, 13, 10, 'right')
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
-  doc.setTextColor(100, 116, 139)
-  doc.text(`${rows.length} registro(s) no relatório`, pageWidth - margin, 53, { align: 'right' })
-
-  doc.setDrawColor(226, 232, 240)
-  doc.setLineWidth(0.8)
-  doc.line(margin, 92, pageWidth - margin, 92)
-
+  const base = estiloTabela({ tamanho: 8, paginaSeguinte: () => cabecalhoContinuacao(doc, { titulo, subtitulo: escolaNome }) })
+  // Com uma só escola, a coluna "Escola" repetiria o mesmo nome em todas as linhas.
+  const comEscola = escolas.length > 1
+  const colunas = comEscola ? ['Nome', 'E-mail', 'Função', 'Escola', 'PDT', 'Criado em'] : ['Nome', 'E-mail', 'Função', 'PDT', 'Criado em']
+  const indice = (nome) => colunas.indexOf(nome)
+  const cinza = [71, 85, 105]
   autoTable(doc, {
-    head: [['Nome', 'E-mail', 'Função', 'Escola', 'PDT', 'Criado em']],
-    body: rows,
-    startY: 108,
-    margin: { top: 108, left: margin, right: margin, bottom: 48 },
-    styles: {
-      font: 'helvetica',
-      fontSize: 8.5,
-      cellPadding: 5,
-      lineColor: [226, 232, 240],
-      lineWidth: 0.4,
-      textColor: [30, 41, 59],
-      overflow: 'linebreak',
-      valign: 'middle',
+    ...base,
+    startY: y + 1,
+    head: [colunas],
+    body: rows.map((r) => {
+      const linha = [r[0] || '—', r[1] || '—', r[2] || '—', r[3] || '—', r[4] || 'Não', r[5] || '—']
+      return comEscola ? linha : linha.filter((_, i) => i !== 3)
+    }),
+    columnStyles: comEscola
+      ? { 0: { fontStyle: 'bold', cellWidth: 44 }, 1: { textColor: cinza, cellWidth: 52 }, 2: { cellWidth: 25, halign: 'center' }, 3: { textColor: cinza }, 4: { cellWidth: 14, halign: 'center' }, 5: { cellWidth: 19, halign: 'center', textColor: cinza } }
+      : { 0: { fontStyle: 'bold', cellWidth: 56 }, 1: { textColor: cinza }, 2: { cellWidth: 30, halign: 'center' }, 3: { cellWidth: 16, halign: 'center' }, 4: { cellWidth: 22, halign: 'center', textColor: cinza } },
+    didParseCell: (d) => {
+      // as colunas com selo desenham o texto por conta própria
+      if (d.section === 'body' && (d.column.index === indice('Função') || d.column.index === indice('PDT'))) d.cell.text = ['']
     },
-    headStyles: {
-      fillColor: [35, 146, 74],
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 8.5,
-      cellPadding: 6,
-    },
-    alternateRowStyles: {
-      fillColor: [248, 250, 252],
-    },
-    bodyStyles: {
-      minCellHeight: 23,
-    },
-    columnStyles: {
-      0: { cellWidth: 112, fontStyle: 'bold' },
-      1: { cellWidth: 145 },
-      2: { cellWidth: 78 },
-      3: { cellWidth: 105 },
-      4: { cellWidth: 42, halign: 'center', fontStyle: 'bold' },
-      5: { cellWidth: 'auto', halign: 'center' },
-    },
-    didParseCell: (data) => {
-      if (data.section !== 'body') return
-      if (data.column.index === 4) {
-        const value = String(data.cell.raw || '').toLowerCase()
-        data.cell.styles.fontStyle = 'bold'
-        data.cell.styles.halign = 'center'
-        data.cell.styles.textColor = value === 'sim' ? [21, 128, 61] : [100, 116, 139]
+    didDrawCell: (d) => {
+      if (d.section !== 'body') return
+      if (d.column.index === indice('Função')) seloNaCelula(doc, d.cell, String(d.cell.raw), tomDaFuncao(d.cell.raw))
+      if (d.column.index === indice('PDT')) {
+        const sim = String(d.cell.raw).toLowerCase() === 'sim'
+        seloNaCelula(doc, d.cell, sim ? 'Sim' : 'Não', sim ? 'verde' : 'cinza')
       }
-    },
-    willDrawPage: (data) => {
-      if (data.pageNumber <= 1) return
-
-      doc.setFillColor(35, 146, 74)
-      doc.rect(0, 0, pageWidth, 8, 'F')
-      doc.setFont('helvetica', 'bold')
-      doc.setTextColor(71, 85, 105)
-      fitText(doc, schoolName, margin, 28, 235, 9, 7)
-      fitText(doc, title, pageWidth - margin, 28, 220, 9, 7, 'right')
-      doc.setDrawColor(226, 232, 240)
-      doc.line(margin, 38, pageWidth - margin, 38)
-    },
-    didDrawPage: (data) => {
-      doc.setDrawColor(226, 232, 240)
-      doc.setLineWidth(0.6)
-      doc.line(margin, pageHeight - 34, pageWidth - margin, pageHeight - 34)
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(8)
-      doc.setTextColor(100, 116, 139)
-      doc.text('LogView • Gestão escolar', margin, pageHeight - 20)
-      doc.text(`Página ${data.pageNumber}`, pageWidth - margin, pageHeight - 20, { align: 'right' })
     },
   })
 
-  const escolaArquivo = schools.length === 1 ? schools[0] : 'Todas as Escolas'
+  rodape(doc, { texto: `LogZélia · ${escolaNome}`, faixa })
+  const escolaArquivo = escolas.length === 1 ? escolas[0] : 'Todas as Escolas'
   const nomeArquivo = `Relatório de Usuários - ${escolaArquivo}.pdf`
   if (salvar) doc.save(nomeArquivo)
   return { doc, nomeArquivo }
