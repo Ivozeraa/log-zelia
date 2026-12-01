@@ -210,6 +210,8 @@ export function Selecao() {
             estrutura={dados.estrutura}
             candidatos={dados.candidatos}
             candidato={editando}
+            escolas={dados.escolasOrigem}
+            onEscolaCriada={dados.salvarEscolaLocal}
             onSaved={async (salvo, { novo }) => {
               dados.atualizarCandidatoLocal(salvo);
               setFormAberto(false);

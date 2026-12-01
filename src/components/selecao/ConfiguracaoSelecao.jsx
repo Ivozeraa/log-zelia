@@ -12,6 +12,7 @@ import {
 import { notify } from "../../utils/notify";
 import { useSchool } from "../../hooks/useSchool";
 import { configDocumento } from "../../utils/selecao/documentoConfig";
+import { EscolasOrigemConfig } from "./EscolasOrigemConfig";
 
 const listaTexto = (texto) => texto.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean);
 const listaLinhas = (texto) => String(texto || "").split("\n").map((t) => t.trim()).filter(Boolean);
@@ -297,6 +298,14 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
           ))}
         </ul>
       </Section>
+
+      <EscolasOrigemConfig
+        escolaId={dados.estrutura.processo.escola_id}
+        escolas={dados.escolasOrigem || []}
+        candidatos={dados.candidatos}
+        onSalva={dados.salvarEscolaLocal}
+        onRemovida={dados.removerEscolaLocal}
+      />
 
       {docPdf && (
         <Section

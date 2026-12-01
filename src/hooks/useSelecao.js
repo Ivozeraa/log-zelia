@@ -5,6 +5,7 @@ import {
   listarDocumentosDoProcesso,
   listarProcessos,
   listarSnapshots,
+  listarEscolasOrigem,
   calcularClassificacao,
 } from "../services/selecaoService";
 import { calcularMedias } from "../utils/selecao/regras";
@@ -39,13 +40,14 @@ export function useProcessoSelecao(processoId) {
   const [candidatos, setCandidatos] = useState([]);
   const [documentos, setDocumentos] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
+  const [escolasOrigem, setEscolasOrigem] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const ticket = useRef(0);
 
   const reload = useCallback(async () => {
     if (!processoId) {
-      setEstrutura(null); setCandidatos([]); setDocumentos([]); setSnapshots([]);
+      setEstrutura(null); setCandidatos([]); setDocumentos([]); setSnapshots([]); setEscolasOrigem([]);
       return;
     }
     const meu = ++ticket.current;
@@ -60,6 +62,10 @@ export function useProcessoSelecao(processoId) {
       ]);
       if (meu !== ticket.current) return;
       setEstrutura(e); setCandidatos(c); setDocumentos(d); setSnapshots(s);
+      // Lista de escolas de origem: não impede o uso do processo se falhar.
+      listarEscolasOrigem(e.processo.escola_id)
+        .then((lista) => { if (meu === ticket.current) setEscolasOrigem(lista); })
+        .catch((err) => console.error("Escolas de origem indisponíveis:", err));
     } catch (err) {
       if (meu === ticket.current) setError(err.message);
     } finally {
@@ -124,13 +130,24 @@ export function useProcessoSelecao(processoId) {
     if (processoId) setDocumentos(await listarDocumentosDoProcesso(processoId));
   }, [processoId]);
 
+  const salvarEscolaLocal = useCallback((escola) => {
+    setEscolasOrigem((atual) => {
+      const lista = atual.some((x) => x.id === escola.id) ? atual.map((x) => (x.id === escola.id ? escola : x)) : [...atual, escola];
+      return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    });
+  }, []);
+
+  const removerEscolaLocal = useCallback((id) => {
+    setEscolasOrigem((atual) => atual.filter((x) => x.id !== id));
+  }, []);
+
   const recarregarSnapshots = useCallback(async () => {
     if (processoId) setSnapshots(await listarSnapshots(processoId));
   }, [processoId]);
 
   return {
-    estrutura, candidatos, documentos, docsPorCandidato, documentacao, medias, snapshots, previa,
+    estrutura, candidatos, documentos, docsPorCandidato, documentacao, medias, snapshots, previa, escolasOrigem,
     loading, error, reload, atualizarCandidatoLocal, removerCandidatoLocal, atualizarDocumentosLocal,
-    recarregarDocumentos, recarregarSnapshots,
+    recarregarDocumentos, recarregarSnapshots, salvarEscolaLocal, removerEscolaLocal,
   };
 }

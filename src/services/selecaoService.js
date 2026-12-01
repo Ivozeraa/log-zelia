@@ -10,7 +10,7 @@ import { MOTOR_VERSAO } from "../utils/selecao/regras";
 const CAMPOS_CANDIDATO = [
   "curso_id", "modalidade_codigo", "nome", "nome_social", "data_nascimento", "cpf",
   "documento_identificacao", "sexo", "responsavel_nome", "responsavel_telefone", "telefone",
-  "email", "endereco", "bairro", "municipio", "escola_origem", "rede_origem", "reside_regiao",
+  "email", "endereco", "bairro", "municipio", "escola_origem", "escola_origem_id", "rede_origem", "reside_regiao",
   "pcd", "pcd_tipo", "cursando_9_ano", "notas", "notas_historico", "data_recebimento_documentacao",
   "situacao_inscricao", "motivo_situacao", "observacoes",
 ];
@@ -31,6 +31,8 @@ export function traduzirErro(error) {
     [/selecao_cursos_nome_unique/, "Este curso já está cadastrado no processo."],
     [/selecao_candidatos_curso_fk/, "Não é possível remover um curso que tem candidatos."],
     [/selecao_candidatos_modalidade_fk/, "Não é possível remover uma modalidade que tem candidatos."],
+    [/selecao_escolas_origem_nome_uk/, "Esta escola já está cadastrada."],
+    [/selecao_escolas_origem_nome_ok/, "Informe o nome da escola (2 a 160 caracteres)."],
     [/row-level security|permission denied|42501/i, "Você não tem permissão para esta ação."],
   ];
   for (const [re, texto] of mapa) if (re.test(msg)) return new Error(texto);
@@ -232,6 +234,36 @@ export async function listarHistorico({ processoId, candidatoId, limite = 200 })
     nomes = Object.fromEntries((data || []).map((u) => [u.id, u.nome]));
   }
   return historico.map((h) => ({ ...h, usuario_nome: nomes[h.usuario_id] || "Sistema" }));
+}
+
+// ---------------- Escolas de origem ----------------
+// Lista da escola, reaproveitada por todos os processos seletivos.
+
+const CAMPOS_ESCOLA_ORIGEM = "id, escola_id, nome, rede, externa, municipio, ativo";
+
+export async function listarEscolasOrigem(escolaId) {
+  return check(
+    await supabase.from("selecao_escolas_origem").select(CAMPOS_ESCOLA_ORIGEM).eq("escola_id", escolaId).order("nome"),
+  );
+}
+
+export async function criarEscolaOrigem({ escola_id, nome, rede, externa = false, municipio = null }) {
+  return check(
+    await supabase
+      .from("selecao_escolas_origem")
+      .insert({ escola_id, nome: nome.trim(), rede, externa, municipio })
+      .select(CAMPOS_ESCOLA_ORIGEM)
+      .single(),
+  );
+}
+
+export async function atualizarEscolaOrigem(id, { nome, rede, externa, municipio, ativo }) {
+  const dados = Object.fromEntries(Object.entries({ nome: nome?.trim(), rede, externa, municipio, ativo }).filter(([, v]) => v !== undefined));
+  return check(await supabase.from("selecao_escolas_origem").update(dados).eq("id", id).select(CAMPOS_ESCOLA_ORIGEM).single());
+}
+
+export async function excluirEscolaOrigem(id) {
+  return check(await supabase.from("selecao_escolas_origem").delete().eq("id", id));
 }
 
 // ---------------- Classificação ----------------

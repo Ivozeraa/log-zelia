@@ -8,7 +8,8 @@ import { tiposAplicaveis } from "../../utils/selecao/documentos";
 import { bairroNaRegiao, modalidadeSugerida, modalidadesCompativeis } from "../../utils/selecao/filtros";
 import { aplicarConversao, disciplinasValidas, errosConversao } from "../../utils/selecao/conversao";
 import { NotasHistorico } from "./NotasHistorico";
-import { atualizarCandidato, atualizarDocumento, criarCandidato, listarDocumentosDoProcesso } from "../../services/selecaoService";
+import { atualizarCandidato, atualizarDocumento, criarCandidato, criarEscolaOrigem, listarDocumentosDoProcesso } from "../../services/selecaoService";
+import { SeletorEscola } from "./SeletorEscola";
 import { notify } from "../../utils/notify";
 
 const ETAPAS = ["Identificação", "Curso e cota", "Notas", "Documentos e revisão"];
@@ -22,7 +23,7 @@ const vazio = (estrutura) => ({
   nome: "", nome_social: "", data_nascimento: "", cpf: "", documento_identificacao: "", sexo: "",
   responsavel_nome: "", responsavel_telefone: "", telefone: "", email: "", endereco: "", bairro: "", municipio: "",
   curso_id: estrutura?.cursos?.length === 1 ? estrutura.cursos[0].id : "",
-  modalidade_codigo: "", escola_origem: "", rede_origem: "", reside_regiao: false, pcd: false, pcd_tipo: "",
+  modalidade_codigo: "", escola_origem: "", escola_origem_id: null, rede_origem: "", reside_regiao: false, pcd: false, pcd_tipo: "",
   cursando_9_ano: false, notas: {}, data_recebimento_documentacao: hoje(), observacoes: "",
   usarConversao: false, disciplinas: [],
 });
@@ -43,7 +44,7 @@ function formatarTelefone(valor) {
   return d.replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2");
 }
 
-export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato, onSaved }) {
+export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato, onSaved, escolas = [], onEscolaCriada }) {
   const editando = Boolean(candidato?.id);
   const [etapa, setEtapa] = useState(0);
   const [form, setForm] = useState(() => vazio(estrutura));
@@ -278,11 +279,20 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
             <Field label="Data de recebimento da documentação" required error={erro("data_recebimento_documentacao")}>
               <Input type="date" value={form.data_recebimento_documentacao} onChange={set("data_recebimento_documentacao")} max={hoje()} />
             </Field>
-            <Field label="Escola de origem">
-              <Input value={form.escola_origem} onChange={set("escola_origem")} list="selecao-escolas" />
-              <datalist id="selecao-escolas">
-                {[...new Set(candidatos.map((c) => c.escola_origem).filter(Boolean))].sort().map((e) => <option key={e} value={e} />)}
-              </datalist>
+            <Field group label="Escola de origem" className="sm:col-span-2" hint="Escolha na lista da escola. Se for de fora do município, cadastre aqui mesmo: ela fica guardada como escola externa.">
+              <SeletorEscola
+                escolas={escolas}
+                escolaId={form.escola_origem_id}
+                nome={form.escola_origem}
+                onSelecionar={(escola, textoLivre) => setForm((f) => (escola
+                  ? { ...f, escola_origem_id: escola.id, escola_origem: escola.nome, rede_origem: escola.rede || f.rede_origem }
+                  : { ...f, escola_origem_id: null, escola_origem: textoLivre ?? "" }))}
+                onCriar={async (nova) => {
+                  const criada = await criarEscolaOrigem({ escola_id: estrutura.processo.escola_id, externa: true, ...nova });
+                  onEscolaCriada?.(criada);
+                  return criada;
+                }}
+              />
             </Field>
             <Field group label="Rede de origem" required error={erro("rede_origem")} hint="Rede em que cursou o 8º e o 9º ano (itens 3.6 a 3.8).">
               <div className="grid grid-cols-2 gap-2">

@@ -31,6 +31,7 @@ const notas = (v) => Object.fromEntries(["LP", "ARTE", "EF", "LE", "GEO", "HIST"
 let candidatos;
 let documentos;
 let snapshots = [];
+let escolasOrigem = [];
 
 vi.mock("../../../services/selecaoService", async () => {
   const real = await vi.importActual("../../../services/selecaoService");
@@ -50,6 +51,8 @@ vi.mock("../../../services/selecaoService", async () => {
     }),
     atualizarCandidato: vi.fn(async (id, dados) => ({ ...candidatos.find((c) => c.id === id), ...dados })),
     atualizarDocumento: vi.fn(async (id, d) => ({ ...documentos.find((x) => x.id === id), ...d })),
+    listarEscolasOrigem: vi.fn(async () => escolasOrigem),
+    criarEscolaOrigem: vi.fn(async (d) => ({ id: `esc-${d.nome}`, ativo: true, externa: false, municipio: null, ...d })),
   };
 });
 
@@ -63,6 +66,10 @@ beforeEach(() => {
   candidatos = [
     { id: "c1", numero_inscricao: 1, processo_id: "p1", nome: "Ana Souza", data_nascimento: "2010-05-01", curso_id: "ENF", modalidade_codigo: "AMPLA_PUB", rede_origem: "publica", situacao_inscricao: "deferida", notas: notas(9), data_recebimento_documentacao: "2026-12-01" },
     { id: "c2", numero_inscricao: 2, processo_id: "p1", nome: "Beto Lima", data_nascimento: "2011-02-01", curso_id: "ENF", modalidade_codigo: "AMPLA_PUB", rede_origem: "publica", situacao_inscricao: "em_analise", notas: notas(8), data_recebimento_documentacao: "2026-12-02" },
+  ];
+  escolasOrigem = [
+    { id: "e1", escola_id: "esc", nome: "EEF Maria José", rede: "publica", externa: false, ativo: true },
+    { id: "e2", escola_id: "esc", nome: "Colégio São Francisco", rede: "privada", externa: false, ativo: true },
   ];
   documentos = [
     { id: "d1", candidato_id: "c1", tipo_id: "t1", situacao: "entregue" }, { id: "d2", candidato_id: "c1", tipo_id: "t2", situacao: "entregue" },
@@ -89,6 +96,40 @@ describe("página de Seleção", () => {
     await user.click(await screen.findByRole("button", { name: /^Confirmar$/ }));
     await waitFor(() => expect(service.atualizarCandidato).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Deferir$/ })).toBeNull());
+  });
+
+  it("cadastra escola externa dentro da inscrição e a rede acompanha a escola", async () => {
+    const user = userEvent.setup();
+    renderPagina("/app/selecao?aba=candidatos");
+    await user.click(await screen.findByRole("button", { name: /Nova inscrição/ }));
+    await user.type(screen.getByPlaceholderText("Como consta na certidão/RG"), "Davi Rocha");
+    await user.type(document.querySelector('input[type="date"]'), "2011-04-04");
+    await user.click(screen.getByRole("button", { name: /Próximo/ }));
+    await user.type(screen.getByRole("combobox", { name: /Buscar escola de origem/ }), "Colégio Lumen");
+    expect(screen.getByText("Nenhuma escola com esse nome na lista.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Cadastrar "Colégio Lumen" como escola de fora do município/ }));
+    await user.click(within(screen.getByText("Nova escola externa").parentElement).getByRole("button", { name: "Privada" }));
+    await user.type(screen.getByPlaceholderText("Ex.: Barro – CE"), "Barbalha");
+    await user.click(screen.getByRole("button", { name: /Cadastrar e selecionar/ }));
+    await waitFor(() => expect(service.criarEscolaOrigem).toHaveBeenCalledWith({ escola_id: "esc", externa: true, nome: "Colégio Lumen", rede: "privada", municipio: "Barbalha" }));
+    expect(await screen.findByText("Externa")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Privada" }).className).toContain("bg-green-700");
+  });
+
+  it("configuração: adiciona escola do município e cola uma lista", async () => {
+    const user = userEvent.setup();
+    renderPagina("/app/selecao?aba=configuracao");
+    expect(await screen.findByText("Escolas de origem")).toBeTruthy();
+    expect(screen.getByText("Do município (2)")).toBeTruthy();
+    await user.type(screen.getByPlaceholderText("Ex.: EEF Maria José"), "EEF Antônio Bezerra{Enter}");
+    await waitFor(() => expect(service.criarEscolaOrigem).toHaveBeenCalledWith({ escola_id: "esc", nome: "EEF Antônio Bezerra", rede: "publica" }));
+    expect(await screen.findByText("Do município (3)")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Colar lista/ }));
+    await user.type(screen.getByPlaceholderText(/São Francisco; privada/), "EEF Maria José\nColégio Alfa; privada\nEEF Nova");
+    expect(screen.getByText("2 escola(s) nova(s) para adicionar")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Adicionar todas/ }));
+    await waitFor(() => expect(service.criarEscolaOrigem).toHaveBeenCalledWith({ escola_id: "esc", nome: "Colégio Alfa", rede: "privada" }));
+    expect(await screen.findByText("Do município (5)")).toBeTruthy();
   });
 
   it("lista candidatos com filtros e abre o detalhe com explicação", async () => {
@@ -120,7 +161,10 @@ describe("página de Seleção", () => {
     await user.click(screen.getByRole("button", { name: /Próximo/ }));
 
     await user.selectOptions(screen.getByLabelText(/Curso pretendido/), "IA");
-    await user.click(screen.getByRole("button", { name: "Pública" }));
+    // escola da lista do município: a rede vem da escola
+    await user.type(screen.getByRole("combobox", { name: /Buscar escola de origem/ }), "maria");
+    await user.click(screen.getByRole("button", { name: /EEF Maria José/ }));
+    expect(screen.getByRole("button", { name: "Pública" }).className).toContain("bg-green-700");
     // bairro da região já seleciona a cota de residência
     const cota = (await screen.findByText("Residência na Região — Rede Pública")).closest("button");
     expect(cota.className).toContain("border-green-600");
@@ -150,7 +194,7 @@ describe("página de Seleção", () => {
     await user.click(screen.getByRole("button", { name: /Cadastrar inscrição/ }));
     await waitFor(() => expect(service.criarCandidato).toHaveBeenCalled());
     const enviado = service.criarCandidato.mock.calls.at(-1)[0].dados;
-    expect(enviado).toMatchObject({ nome: "Carla Dias", curso_id: "IA", modalidade_codigo: "BAIRRO_PUB", reside_regiao: true, rede_origem: "publica" });
+    expect(enviado).toMatchObject({ nome: "Carla Dias", curso_id: "IA", modalidade_codigo: "BAIRRO_PUB", reside_regiao: true, rede_origem: "publica", escola_origem_id: "e1", escola_origem: "EEF Maria José" });
     expect(enviado.notas.LP["6"]).toBe(9.5);
     expect(enviado.notas.ARTE["6"]).toBeNull();
     expect(enviado.notas.CIE["8"]).toBe(8.5);
