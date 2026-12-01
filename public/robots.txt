@@ -10,4 +10,4 @@ Disallow: /editar-perfil
 Disallow: /suporte
 Disallow: /feedback
 
-Sitemap: https://log-zelia.vercel.app/sitemap.xml
+Sitemap: https://logzelia.vercel.app/sitemap.xml

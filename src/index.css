@@ -4,8 +4,8 @@
 
 @theme {
   --font-poppins: "Poppins", sans-serif;
-  --font-montserrat: "Montserrat", sans-serif;
-  --font-inter: "Inter", sans-serif;
+  --font-montserrat: "Montserrat Variable", "Montserrat", sans-serif;
+  --font-inter: "Inter Variable", "Inter", sans-serif;
 
   --animate-landing-reveal: landing-reveal 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -32,7 +32,7 @@ button, a, select { -webkit-tap-highlight-color: transparent; }
 button, input, select, textarea { font: inherit; }
 
 main div.mb-6.grid.gap-2[class*="md:grid-cols-7"] > button {
-  font-family: var(--font-inter), Inter, sans-serif !important;
+  font-family: var(--font-inter) !important;
   font-size: 14px !important;
   line-height: 1.25rem !important;
   font-weight: 600 !important;

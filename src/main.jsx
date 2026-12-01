@@ -1,3 +1,6 @@
+// Fontes servidas pelo próprio site (sem folha de estilo externa bloqueando a pintura).
+import '@fontsource-variable/inter'
+import '@fontsource-variable/montserrat'
 import './index.css'
 import './darkmode.css'
 import App from './App.jsx'
