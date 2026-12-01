@@ -1,17 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  FaCalendarAlt,
-  FaCheck,
-  FaFileExcel,
-  FaFilePdf,
-  FaPlus,
-  FaSpinner,
-  FaTrash,
-  FaUserPlus,
-} from 'react-icons/fa';
-import { addPdfFooter } from '../utils/pdfFooterPatch';
+import { FaCalendarAlt, FaCheck, FaFileExcel, FaFilePdf, FaPlus, FaSpinner, FaTrash, FaUserPlus } from 'react-icons/fa';
 import logoImg from '../assets/images/logoEEEP.png';
-
 import { supabase } from '../utils/supabase';
 import { notify } from '../utils/notify';
 import { useAuth } from '../hooks/useAuth';
@@ -21,132 +10,24 @@ import { FormInput } from '../components/ui/FormInput';
 import { Card } from '../components/ui/Card';
 import { CustomSelect } from '../components/ui/CustomSelect';
 import { Modal } from '../components/ui/Modal';
+import { FC_RULES, SLOT_DEFINITIONS, WEEK_DAYS, generateHorario } from '../services/horarioService';
 import {
-  FC_RULES,
-  FIXED_AREAS,
-  SLOT_DEFINITIONS,
-  WEEK_DAYS,
-  generateHorario,
-} from '../services/horarioService';
-
-// Bibliotecas pesadas só são baixadas quando o usuário exporta.
-const loadPdfLibraries = () => Promise.all([
-  import('jspdf'),
-  import('jspdf-autotable'),
-]).then(([jspdfModule, autoTableModule]) => ({
-  jsPDF: jspdfModule.jsPDF,
-  autoTable: autoTableModule.default,
-}));
-const loadExcelLibrary = () => import('exceljs').then((module) => module.default);
-
-const emptyGrade = { grid: {}, schedule: [], validation: [], unscheduled: [] };
-const PROFESSOR_ROLE_ID = 4;
-
-const COURSE_STYLES = [
-  { key: 'adm', label: 'Adm', match: /adm/i, hex: '60A5FA', rgb: [96, 165, 250] },
-  { key: 'enfermagem', label: 'Enfermagem', match: /enferm/i, hex: '22C55E', rgb: [34, 197, 94] },
-  { key: 'eletro', label: 'Eletro', match: /eletro/i, hex: 'F97316', rgb: [249, 115, 22] },
-  { key: 'informatica', label: 'Informática', match: /inform[aá]tica/i, hex: 'DC2626', rgb: [220, 38, 38] },
-];
-const DEFAULT_COURSE_STYLE = { key: 'outros', label: 'Outros', hex: '475569', rgb: [71, 85, 105] };
-const getCourseStyle = (turmaNome = '') => COURSE_STYLES.find((course) => course.match.test(turmaNome)) || DEFAULT_COURSE_STYLE;
-const CURRICULUM_COURSES = ['Administração','Eletrotécnica','Enfermagem','Informática'];
-const catalogCourseFromTurma = (nome='') => /eletro/i.test(nome) ? 'Eletrotécnica' : /enferm/i.test(nome) ? 'Enfermagem' : /inform[aá]tica/i.test(nome) ? 'Informática' : /adm/i.test(nome) ? 'Administração' : '';
-const SCHEDULE_EXPORT_ROWS = [
-  { type: 'slot', slot: 1 }, { type: 'slot', slot: 2 },
-  { type: 'break', label: 'LANCHE DA MANHÃ' },
-  { type: 'slot', slot: 3 }, { type: 'slot', slot: 4 }, { type: 'slot', slot: 5 },
-  { type: 'break', label: 'ALMOÇO' },
-  { type: 'slot', slot: 6 }, { type: 'slot', slot: 7 },
-  { type: 'break', label: 'LANCHE DA TARDE' },
-  { type: 'slot', slot: 8 }, { type: 'slot', slot: 9 },
-];
-const SCHEDULE_LEGEND_LEFT = ['7h20 - 1º TEMPO','8h10 - 2º TEMPO','9h00 - LANCHE','9h30 - 3º TEMPO','10h20 - 4º TEMPO','11h10 - 5º TEMPO','12h - ALMOÇO'];
-const SCHEDULE_LEGEND_RIGHT = ['13h00 - 6º TEMPO','13h50 - 7º TEMPO','14h40 - LANCHE','15h - 8º TEMPO','15h50 - 9º TEMPO','16h40 - ENCERRAMENTO'];
-const PDF_EXPORT_MODES = [
-  { value: 'separated', title: 'Todos separados', description: 'Uma página por turma.' },
-  { value: 'course', title: 'Somente por curso', description: 'Escolha um curso e gere somente as turmas dele.' },
-  { value: 'unified', title: 'Todos em uma única página', description: 'Junta as turmas respeitando o espaço disponível.' },
-];
-const PDF_FOOTER_HEIGHT = 7;
-const PDF_TOP_MARGIN = 22;
-const firstName = (nome = '') => String(nome).trim().split(/\s+/)[0] || '';
-const cellLabel = (aula) => !aula ? '—' : aula.tipo === 'FC' ? 'FC' : [aula.disciplina, aula.professor_nome].filter(Boolean).join(' - ').toUpperCase();
-const disciplineInitials = (nome = '') => String(nome).trim().split(/\s+/).filter(Boolean).map((word) => word[0]).join('').toUpperCase();
-const cellLabelPdf = (aula) => {
-  if (!aula) return '—';
-  if (aula.tipo === 'FC') return ['FC', firstName(aula.professor_nome)].filter(Boolean).join(' - ').toUpperCase();
-  const disciplina = String(aula.disciplina || '').trim();
-  const disciplinaPdf = disciplina.split(/\s+/).filter(Boolean).length > 1 ? disciplineInitials(disciplina) : disciplina;
-  return [disciplinaPdf, firstName(aula.professor_nome)].filter(Boolean).join(' - ').toUpperCase();
-};
-
-
-const steps = [
-  'Configuração',
-  'Turmas',
-  'Professores e Áreas',
-  'Atribuições',
-  'Disponibilidades',
-  'PDT',
-  'Revisão e Geração',
-];
-
-const newId = (prefix) =>
-  typeof crypto !== 'undefined' && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-
-const normalize = (value) => (Array.isArray(value) ? value : []);
-const byId = (items, id) =>
-  normalize(items).find((item) => String(item.id) === String(id));
-const selectedTurmas = (items, ids) =>
-  normalize(items).filter((item) => normalize(ids).map(String).includes(String(item.id)));
-
-const ruleFor = (turma, semestre) => {
-  const match = String(turma?.nome || '').match(/(\d+)\s*º|\b(\d+)\b/);
-  const serie = match ? `${match[1] || match[2]}º` : null;
-  return FC_RULES[Number(semestre) || 1]?.[serie];
-};
-
-const makeAreas = (source = []) =>
-  FIXED_AREAS.map((fixed) => {
-    const existing = normalize(source).find(
-      (area) => String(area?.nome || '').trim().toLowerCase() === fixed.nome.toLowerCase(),
-    );
-    return existing
-      ? { ...existing, nome: fixed.nome, base: fixed.base }
-      : { id: newId('area'), ...fixed };
-  });
-
-const emptyConfig = (escolaId = '') => ({
-  nome: '',
-  escola_id: escolaId,
-  ano_letivo: new Date().getFullYear(),
-  semestre: 1,
-  turmas: [],
-  configTurmaMap: {},
-  professores: [],
-  professorTurmas: [],
-  pdt: {},
-  folgas: [],
-  indisponibilidades: [],
-  formacaoArea: [],
-  areas: makeAreas(),
-  disciplinas: [],
-});
-
-const selectClass =
-  'h-12 w-full appearance-none rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-800 shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10 dark:border-slate-700 dark:bg-slate-950 dark:text-white';
-
-const SelectField = ({ label, value, onChange, children, className = '', ...props }) => (
-  <label className="block space-y-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-    <span>{label}</span>
-    <select {...props} value={value} onChange={onChange} className={`${selectClass} ${className}`}>
-      {children}
-    </select>
-  </label>
-);
+  emptyGrade,
+  PROFESSOR_ROLE_ID,
+  getCourseStyle,
+  CURRICULUM_COURSES,
+  catalogCourseFromTurma,
+  PDF_EXPORT_MODES,
+  steps,
+  newId,
+  normalize,
+  byId,
+  selectedTurmas,
+  ruleFor,
+  makeAreas,
+  emptyConfig,
+} from '../components/horarios/config';
+import { gerarPdfHorario, gerarExcelHorario } from '../components/horarios/exportacao';
 
 export const Horarios = () => {
   const { user } = useAuth();
@@ -1047,81 +928,7 @@ export const Horarios = () => {
     }
   };
 
-  const drawPdfHeader = (doc, { schoolName, semesterLabel }) => {
-    const pageWidth = doc.internal.pageSize.getWidth();
-
-    // Adiciona a logo importada (logoImg)
-    // Parâmetros: (imagem, formato, x, y, largura, altura)
-    doc.addImage(logoImg, 'PNG', 12, 4, 12, 12);
-
-    // Nome da escola (deslocado para x = 28 para dar espaço à logo)
-    doc.setFontSize(11);
-    doc.setFont(undefined, 'bold');
-    doc.setTextColor(60);
-    doc.text(schoolName, 28, 11);
-
-    // Rótulo do semestre (alinhado à direita)
-    doc.setFont(undefined, 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(120);
-    doc.text(semesterLabel, pageWidth - 12, 11, { align: 'right' });
-  };
-
-  const drawPdfFooter = (doc) => {
-  const pageHeight = doc.internal.pageSize.getHeight();
-
-  doc.setDrawColor(203, 213, 225);
-
-  doc.setFontSize(10);
-  doc.setTextColor(100);
-
-  doc.text(`LogZélia · ${currentConfig.nome || 'Horário'}`, 12, pageHeight - 10);
-};
-
-  const renderTurmaTable = (doc, turmaId, startY, { compact = false, autoTable } = {}) => {
-    const turma = byId(turmas, turmaId);
-    const turmaNome = turma?.nome || 'Turma';
-    const course = getCourseStyle(turmaNome);
-    const aulas = generatedSchedule.grid[String(turmaId)] || [];
-    const body = SCHEDULE_EXPORT_ROWS.map((row) => {
-      if (row.type === 'break') return [{ content: row.label, colSpan: 6, styles: { halign: 'center', fontStyle: 'bold', fillColor: [241, 245, 249], textColor: [51, 65, 85] } }];
-      const cells = WEEK_DAYS.map((day) => cellLabelPdf(aulas.find((aula) => aula.dia === day && Number(aula.slot) === row.slot)));
-      return [{ content: `${row.slot}°`, styles: { fontStyle: 'bold', halign: 'center' } }, ...cells];
-    });
-    doc.setFontSize(compact ? 11 : 15);
-    doc.setFont(undefined, 'bold');
-    doc.setTextColor(25);
-    doc.text(turmaNome.toUpperCase(), doc.internal.pageSize.getWidth() / 2, startY, { align: 'center' });
-    doc.setFont(undefined, 'normal');
-    if (!autoTable) throw new Error('Biblioteca PDF não carregada.');
-
-    autoTable(doc, {
-      startY: startY + 5,
-      head: [['', ...WEEK_DAYS.map((day) => day.replace('-feira', '').toUpperCase())]],
-      body,
-      theme: 'grid',
-      styles: { fontSize: compact ? 6.2 : 7.4, cellPadding: compact ? 1.25 : 1.8, lineColor: [203, 213, 225], lineWidth: 0.15, valign: 'middle', textColor: [20, 20, 20], fontStyle: 'bold' },
-      headStyles: { fillColor: course.rgb, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center', fontSize: compact ? 6.6 : 8 },
-      columnStyles: { 0: { cellWidth: compact ? 8 : 10, fillColor: [248, 250, 252] } },
-      margin: { left: 10, right: 10, bottom: PDF_FOOTER_HEIGHT + 2 },
-    });
-    return doc.lastAutoTable.finalY;
-  };
-
-  const renderSchedulesLegend = (doc, startY, course) => {
-    doc.setFontSize(8);
-    doc.setFont(undefined, 'bold');
-    doc.setTextColor(course.rgb[0], course.rgb[1], course.rgb[2]);
-    doc.text('HORÁRIOS', 14, startY);
-    doc.setFont(undefined, 'normal');
-    doc.setTextColor(55);
-    const lineHeight = 4.2;
-    SCHEDULE_LEGEND_LEFT.forEach((line, i) => doc.text(line, 14, startY + lineHeight * (i + 1)));
-    SCHEDULE_LEGEND_RIGHT.forEach((line, i) => doc.text(line, 85, startY + lineHeight * (i + 1)));
-  };
-
   const exportPdf = async ({ mode = 'separated', courseKey = '' } = {}) => {
-    const { jsPDF, autoTable } = await loadPdfLibraries();
     if (!generatedSchedule.schedule.length) return notify.error('Não há grade para exportar.');
     let turmaIds = currentConfig.turmas;
     if (mode === 'course') {
@@ -1129,35 +936,17 @@ export const Horarios = () => {
       turmaIds = turmaIds.filter((turmaId) => getCourseStyle(byId(turmas, turmaId)?.nome).key === courseKey);
       if (!turmaIds.length) return notify.error('Nenhuma turma desse curso foi encontrada.');
     }
-    turmaIds = sortTurmasForPdf(turmaIds);
     setExportingPdf(true);
     try {
-      const schoolName = schools.find((item) => String(item.id) === String(currentConfig.escola_id))?.nome || 'Escola';
-      const semesterLabel = `${currentConfig.ano_letivo} · ${currentConfig.semestre}º semestre`;
-      const doc = new jsPDF('l', 'mm', 'a4');
-      const pageHeight = doc.internal.pageSize.getHeight();
-      if (mode === 'unified') {
-        let cursorY = PDF_TOP_MARGIN;
-        drawPdfHeader(doc, { schoolName, semesterLabel });
-        turmaIds.forEach((turmaId, index) => {
-          if (index > 0 && cursorY + 88 > pageHeight - PDF_FOOTER_HEIGHT) {
-            doc.addPage();
-            drawPdfHeader(doc, { schoolName, semesterLabel });
-            cursorY = PDF_TOP_MARGIN;
-          }
-          cursorY = renderTurmaTable(doc, turmaId, cursorY, { compact: true, autoTable }) + 8;
-        });
-        renderSchedulesLegend(doc, Math.min(cursorY + 3, pageHeight - 38), DEFAULT_COURSE_STYLE);
-      } else {
-        turmaIds.forEach((turmaId, index) => {
-          if (index > 0) doc.addPage();
-          drawPdfHeader(doc, { schoolName, semesterLabel });
-          const finalY = renderTurmaTable(doc, turmaId, PDF_TOP_MARGIN, { autoTable });
-          renderSchedulesLegend(doc, finalY + 8, getCourseStyle(byId(turmas, turmaId)?.nome));
-        });
-      }
-      for (let page = 1; page <= doc.getNumberOfPages(); page += 1) { doc.setPage(page); drawPdfFooter(doc); }
-      await addPdfFooter(doc);
+      const doc = await gerarPdfHorario({
+        mode,
+        turmaIds: sortTurmasForPdf(turmaIds),
+        turmas,
+        grid: generatedSchedule.grid,
+        config: currentConfig,
+        schoolName: schools.find((item) => String(item.id) === String(currentConfig.escola_id))?.nome || 'Escola',
+        logo: logoImg,
+      });
       doc.save(`${currentConfig.nome || 'gerado'}.pdf`);
     } catch (error) {
       console.error(error);
@@ -1180,57 +969,9 @@ export const Horarios = () => {
   };
 
   const exportExcel = async () => {
-    const ExcelJS = await loadExcelLibrary();
     if (!generatedSchedule.schedule.length) return notify.error('Não há grade para exportar.');
     try {
-      const workbook = new ExcelJS.Workbook();
-      const usedSheetNames = new Set();
-      currentConfig.turmas.forEach((turmaId) => {
-        const turmaNome = byId(turmas, turmaId)?.nome || 'Turma';
-        const course = getCourseStyle(turmaNome);
-        const aulas = generatedSchedule.grid[String(turmaId)] || [];
-        let sheetName = turmaNome.replace(/[\\/*?:[\\]]/g, ' ').trim().slice(0, 31) || 'Turma';
-        let suffix = 2;
-        while (usedSheetNames.has(sheetName.toLowerCase())) { sheetName = `${turmaNome.slice(0, 28)} ${suffix}`; suffix += 1; }
-        usedSheetNames.add(sheetName.toLowerCase());
-        const sheet = workbook.addWorksheet(sheetName, { views: [{ showGridLines: false }] });
-        sheet.columns = [{ width: 9 }, ...WEEK_DAYS.map(() => ({ width: 22 }))];
-        const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${course.hex}` } };
-        const thinBorder = { style: 'thin', color: { argb: 'FFCBD5E1' } };
-        const borders = { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder };
-        const titleRow = sheet.addRow([turmaNome.toUpperCase()]);
-        sheet.mergeCells(titleRow.number, 1, titleRow.number, 6);
-        titleRow.getCell(1).font = { bold: true, size: 16 };
-        titleRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
-        titleRow.height = 24;
-        const headerRow = sheet.addRow(['', ...WEEK_DAYS.map((day) => day.replace('-feira', '').toUpperCase())]);
-        headerRow.eachCell((cell) => { cell.fill = headerFill; cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.alignment = { horizontal: 'center', vertical: 'middle' }; cell.border = borders; });
-        SCHEDULE_EXPORT_ROWS.forEach((row) => {
-          if (row.type === 'break') {
-            const breakRow = sheet.addRow([row.label]);
-            sheet.mergeCells(breakRow.number, 1, breakRow.number, 6);
-            breakRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
-            breakRow.getCell(1).font = { bold: true, color: { argb: 'FF334155' } };
-            breakRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-            breakRow.eachCell({ includeEmpty: true }, (cell) => { cell.border = borders; });
-            return;
-          }
-          const cells = WEEK_DAYS.map((day) => cellLabel(aulas.find((aula) => aula.dia === day && Number(aula.slot) === row.slot)));
-          const dataRow = sheet.addRow([`${row.slot}°`, ...cells]);
-          dataRow.eachCell({ includeEmpty: true }, (cell, colNumber) => { cell.border = borders; cell.alignment = { vertical: 'middle', horizontal: colNumber === 1 ? 'center' : 'left', wrapText: true }; if (colNumber === 1) cell.font = { bold: true }; });
-        });
-        sheet.addRow([]);
-        const legendTitle = sheet.addRow(['HORÁRIOS']);
-        legendTitle.getCell(1).font = { bold: true, color: { argb: `FF${course.hex}` } };
-        const legendRows = Math.max(SCHEDULE_LEGEND_LEFT.length, SCHEDULE_LEGEND_RIGHT.length);
-        for (let i = 0; i < legendRows; i += 1) {
-          const legendRow = sheet.addRow(['', SCHEDULE_LEGEND_LEFT[i] || '', '', '', SCHEDULE_LEGEND_RIGHT[i] || '']);
-          sheet.mergeCells(legendRow.number, 2, legendRow.number, 3);
-          sheet.mergeCells(legendRow.number, 5, legendRow.number, 6);
-        }
-      });
-      const buffer = await workbook.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const blob = await gerarExcelHorario({ turmaIds: currentConfig.turmas, turmas, grid: generatedSchedule.grid });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -1467,8 +1208,6 @@ export const Horarios = () => {
           </div>
         </div>
       </Modal>
-
-
 
       <Modal isOpen={vinculoModalOpen} onClose={closeLinkModal} title={editingLinkProfessorId ? 'Editar atribuição' : 'Nova atribuição'}>
         <div className="space-y-5">
