@@ -89,6 +89,17 @@ describe("PDF oficial do resultado (modelo da escola)", () => {
     expect(tudo).toMatch(/\(31\) Tj/);
   });
 
+  it("coluna da escola de origem aparece quando as inscrições têm escola", async () => {
+    const { construirPdfResultadoOficial } = await import("../pdfResultado.js");
+    const textoDe = (doc) => Array.from({ length: doc.getNumberOfPages() }, (_, i) => doc.internal.pages[i + 1].join("\n")).join("\n");
+    expect(textoDe(construirPdfResultadoOficial({ processo, snapshot, escolaNome: "EEEP" }))).not.toContain("ESCOLA DE ORIGEM");
+    const comEscola = classificar({ ...estrutura, candidatos: candidatos.map((c, i) => ({ ...c, escola_origem: i % 2 ? "E.E.I.F. Marieta Cals" : null })) });
+    const doc = construirPdfResultadoOficial({ processo, snapshot: { ...snapshot, resultado: comEscola }, escolaNome: "EEEP" });
+    const tudo = textoDe(doc);
+    expect(tudo).toContain("ESCOLA DE ORIGEM \\(9º ANO\\)");
+    expect(tudo).toContain("E.E.I.F. MARIETA CALS");
+  });
+
   it("prévia leva marca d'água e só o curso pedido", async () => {
     const { construirPdfResultadoOficial } = await import("../pdfResultado.js");
     const doc = construirPdfResultadoOficial({ processo, snapshot, escolaNome: "Outra Escola", cursoId: "ENF" });

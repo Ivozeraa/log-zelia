@@ -231,24 +231,42 @@ function tituloLista(doc, texto, y) {
   return y + 6.5;
 }
 
-const CORES_COLUNAS = { candidato: [235, 241, 222], media: [253, 233, 217], data: [219, 229, 241] };
+const CORES_COLUNAS = { candidato: [235, 241, 222], escola: [218, 238, 232], media: [253, 233, 217], data: [219, 229, 241] };
 
-function tabelaCandidatos(doc, linhas, y, { cabecalho, casas, inicio = 0 }) {
+function tabelaCandidatos(doc, linhas, y, { cabecalho, casas, inicio = 0, comEscola = false }) {
+  const cabecalhoColunas = comEscola
+    ? ["", "CANDIDATO", "ESCOLA DE ORIGEM (9º ANO)", "MÉDIA", "DATA NASC."]
+    : ["", "CANDIDATO", "MÉDIA", "DATA NASCIMENTO"];
+  const linha = (e, i) => {
+    const base = [dois(inicio + i + 1), String(e.nome || "").toUpperCase()];
+    if (comEscola) base.push(String(e.escola_origem || "—").toUpperCase());
+    return [...base, media(e.media, casas), formatarData(e.data_nascimento)];
+  };
+  const colunas = comEscola
+    ? {
+        0: { cellWidth: 10, halign: "left" },
+        1: { fillColor: CORES_COLUNAS.candidato },
+        2: { cellWidth: 62, fillColor: CORES_COLUNAS.escola, fontSize: 7 },
+        3: { cellWidth: 22, halign: "center", fillColor: CORES_COLUNAS.media },
+        4: { cellWidth: 22, halign: "center", fillColor: CORES_COLUNAS.data },
+      }
+    : {
+        0: { cellWidth: 10, halign: "left" },
+        1: { fillColor: CORES_COLUNAS.candidato },
+        2: { cellWidth: 42, halign: "center", fillColor: CORES_COLUNAS.media },
+        3: { cellWidth: 40, halign: "center", fillColor: CORES_COLUNAS.data },
+      };
   autoTable(doc, {
     startY: y,
-    head: cabecalho ? [["", "CANDIDATO", "MÉDIA", "DATA NASCIMENTO"]] : undefined,
+    head: cabecalho ? [cabecalhoColunas] : undefined,
     showHead: cabecalho ? "firstPage" : "never",
-    body: linhas.map((e, i) => [dois(inicio + i + 1), String(e.nome || "").toUpperCase(), media(e.media, casas), formatarData(e.data_nascimento)]),
+    body: linhas.map(linha),
+    rowPageBreak: "avoid",
     theme: "grid",
     margin: { left: PAGINA.margem, right: PAGINA.margem, top: PAGINA.topo, bottom: PAGINA.base },
     styles: { font: "helvetica", fontSize: 8, fontStyle: "bold", textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.3, cellPadding: { top: 1.8, bottom: 1.8, left: 1.5, right: 1.5 }, valign: "middle" },
-    headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "normal", halign: "center", fontSize: 8 },
-    columnStyles: {
-      0: { cellWidth: 10, halign: "left" },
-      1: { fillColor: CORES_COLUNAS.candidato },
-      2: { cellWidth: 42, halign: "center", fillColor: CORES_COLUNAS.media },
-      3: { cellWidth: 40, halign: "center", fillColor: CORES_COLUNAS.data },
-    },
+    headStyles: { fillColor: [255, 255, 255], textColor: [0, 0, 0], fontStyle: "normal", halign: "center", fontSize: comEscola ? 7 : 8 },
+    columnStyles: colunas,
     didParseCell: (d) => {
       if (d.section === "head") d.cell.styles.fillColor = [255, 255, 255];
     },
@@ -282,6 +300,8 @@ export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, l
 
   const todos = snapshot.resultado.cursos;
   const cursos = cursoId ? todos.filter((c) => c.curso_id === cursoId) : todos;
+  // Coluna da escola de origem só quando alguma inscrição do documento tem escola.
+  const comEscola = cursos.some((c) => c.modalidades.some((m) => [...m.aprovados, ...m.espera].some((e) => e.escola_origem)));
   const final = snapshot.publicada && snapshot.etapa === "final";
   const resultadoTexto = final ? "Resultado Final, após recursos," : "Resultado Preliminar";
   const abertura = preencherTexto(cfg.abertura || TEMPLATE_ABERTURA, {
@@ -346,7 +366,7 @@ export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, l
 
       y = tituloLista(doc, "CANDIDATOS CLASSIFICADOS", y + 0.5);
       if (m.aprovados.length) {
-        y = tabelaCandidatos(doc, m.aprovados, y, { cabecalho: true, casas }) + 6;
+        y = tabelaCandidatos(doc, m.aprovados, y, { cabecalho: true, casas, comEscola }) + 6;
       } else {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9);
@@ -358,7 +378,7 @@ export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, l
         y = garantirEspaco(doc, y, 30);
         y = faixa(doc, nome, cor, y);
         y = tituloLista(doc, "CANDIDATOS CLASSIFICÁVEIS - LISTA DE ESPERA", y + 0.5);
-        y = tabelaCandidatos(doc, m.espera, y, { cabecalho: !m.aprovados.length, casas, inicio: m.aprovados.length }) + 6;
+        y = tabelaCandidatos(doc, m.espera, y, { cabecalho: !m.aprovados.length, casas, inicio: m.aprovados.length, comEscola }) + 6;
       }
     }
 
