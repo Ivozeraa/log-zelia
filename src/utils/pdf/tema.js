@@ -143,8 +143,12 @@ export function tituloSecao(doc, texto, y, { detalhe } = {}) {
   return y + 4;
 }
 
-/** Linha de cartões de números. itens: [{ rotulo, valor, tom }]. Devolve o y seguinte. */
-export function cartoes(doc, y, itens, { altura = 17 } = {}) {
+/**
+ * Linha de cartões de números. itens: [{ rotulo, valor, tom }]. Devolve o y seguinte.
+ * formal: cartões brancos com contorno cinza, sem cores por item (relatórios escolares).
+ */
+export function cartoes(doc, y, itens, { altura = 17, formal = false } = {}) {
+  if (formal) return cartoesFormais(doc, y, itens, altura);
   const largura = doc.internal.pageSize.getWidth();
   const espaco = 3;
   const w = (largura - 2 * MARGEM - espaco * (itens.length - 1)) / itens.length;
@@ -162,6 +166,29 @@ export function cartoes(doc, y, itens, { altura = 17 } = {}) {
     doc.setFontSize(7);
     cor(doc, "setTextColor", item.tom ? texto : COR.suave);
     textoAjustado(doc, String(item.rotulo).toUpperCase(), x + 4, y + altura - 3.2, w - 8, 7, 5.5);
+  });
+  return y + altura + 6;
+}
+
+function cartoesFormais(doc, y, itens, altura) {
+  const largura = doc.internal.pageSize.getWidth();
+  const espaco = 3;
+  const w = (largura - 2 * MARGEM - espaco * (itens.length - 1)) / itens.length;
+  itens.forEach((item, i) => {
+    const x = MARGEM + i * (w + espaco);
+    cor(doc, "setFillColor", COR.branco);
+    cor(doc, "setDrawColor", [203, 213, 225]);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(x, y, w, altura, 1, 1, "FD");
+    cor(doc, "setFillColor", COR.marca);
+    doc.rect(x + 0.6, y + 2.5, 0.7, altura - 5, "F");
+    doc.setFont("helvetica", "bold");
+    cor(doc, "setTextColor", COR.texto);
+    textoAjustado(doc, item.valor, x + 4, y + altura - 7.6, w - 8, altura >= 17 ? 14 : 12, 9);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.8);
+    cor(doc, "setTextColor", COR.suave);
+    textoAjustado(doc, String(item.rotulo).toUpperCase(), x + 4, y + altura - 3.2, w - 8, 6.8, 5.5);
   });
   return y + altura + 6;
 }
@@ -186,7 +213,18 @@ export function seloNaCelula(doc, celula, texto, tom = "cinza") {
  * Estilo de tabela moderno para a autoTable: cabeçalho claro em caixa-alta,
  * linhas finas e zebra suave. Mescle com as opções de cada relatório.
  */
-export function estiloTabela({ tamanho = 8, paginaSeguinte } = {}) {
+export function estiloTabela({ tamanho = 8, paginaSeguinte, formal = false } = {}) {
+  const proximaPagina = paginaSeguinte ? (d) => { if (d.pageNumber > 1) paginaSeguinte(); } : undefined;
+  if (formal) {
+    // Grade completa e cabeçalho cinza, sem zebra: aparência de documento escolar.
+    return {
+      theme: "grid",
+      margin: { left: MARGEM, right: MARGEM, top: 22, bottom: 20 },
+      styles: { font: "helvetica", fontSize: tamanho, textColor: COR.texto, cellPadding: { top: 2.2, bottom: 2.2, left: 2.4, right: 2.4 }, valign: "middle", overflow: "linebreak", lineColor: [203, 213, 225], lineWidth: 0.2 },
+      headStyles: { fillColor: [226, 232, 240], textColor: COR.texto, fontStyle: "bold", fontSize: tamanho - 0.6, lineColor: [148, 163, 184], lineWidth: 0.25 },
+      willDrawPage: proximaPagina,
+    };
+  }
   return {
     theme: "plain",
     margin: { left: MARGEM, right: MARGEM, top: 22, bottom: 20 },

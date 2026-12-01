@@ -1,16 +1,4 @@
-import { cabecalho, cabecalhoContinuacao, cartoes, carregarImagem, dataHoraAgora, estiloTabela, rodape, seloNaCelula, tituloSecao } from './pdf/tema'
-
-const TOM_FUNCAO = {
-  'super admin': 'violeta',
-  diretor: 'verde',
-  coordenador: 'azul',
-  secretaria: 'ambar',
-  professor: 'cinza',
-}
-const tomDaFuncao = (funcao) => {
-  const f = String(funcao || '').toLowerCase()
-  return Object.entries(TOM_FUNCAO).find(([chave]) => f.includes(chave))?.[1] || 'cinza'
-}
+import { cabecalho, cabecalhoContinuacao, cartoes, carregarImagem, dataHoraAgora, estiloTabela, rodape, tituloSecao } from './pdf/tema'
 
 /**
  * Relatório de usuários (Gestão). Carregado sob demanda: jsPDF só entra no
@@ -47,19 +35,18 @@ export async function gerarPdfUsuarios(rows, { salvar = true, imagens } = {}) {
   const contar = (trecho) => rows.filter((r) => String(r[2] || '').toLowerCase().includes(trecho)).length
   y = cartoes(doc, y, [
     { rotulo: 'Usuários', valor: rows.length },
-    { rotulo: 'Direção e coordenação', valor: contar('diretor') + contar('coordenador'), tom: 'verde' },
-    { rotulo: 'Professores', valor: contar('professor'), tom: 'azul' },
-    { rotulo: 'Secretaria', valor: contar('secretaria'), tom: 'ambar' },
-    { rotulo: 'Professores PDT', valor: rows.filter((r) => String(r[4]).toLowerCase() === 'sim').length, tom: 'violeta' },
-  ])
+    { rotulo: 'Direção e coordenação', valor: contar('diretor') + contar('coordenador') },
+    { rotulo: 'Professores', valor: contar('professor') },
+    { rotulo: 'Secretaria', valor: contar('secretaria') },
+    { rotulo: 'Professores PDT', valor: rows.filter((r) => String(r[4]).toLowerCase() === 'sim').length },
+  ], { formal: true })
 
   y = tituloSecao(doc, 'Usuários cadastrados', y + 1, { detalhe: `${rows.length} registro(s)` })
 
-  const base = estiloTabela({ tamanho: 8, paginaSeguinte: () => cabecalhoContinuacao(doc, { titulo, subtitulo: escolaNome }) })
+  const base = estiloTabela({ tamanho: 8, formal: true, paginaSeguinte: () => cabecalhoContinuacao(doc, { titulo, subtitulo: escolaNome }) })
   // Com uma só escola, a coluna "Escola" repetiria o mesmo nome em todas as linhas.
   const comEscola = escolas.length > 1
   const colunas = comEscola ? ['Nome', 'E-mail', 'Função', 'Escola', 'PDT', 'Criado em'] : ['Nome', 'E-mail', 'Função', 'PDT', 'Criado em']
-  const indice = (nome) => colunas.indexOf(nome)
   const cinza = [71, 85, 105]
   autoTable(doc, {
     ...base,
@@ -72,18 +59,6 @@ export async function gerarPdfUsuarios(rows, { salvar = true, imagens } = {}) {
     columnStyles: comEscola
       ? { 0: { fontStyle: 'bold', cellWidth: 44 }, 1: { textColor: cinza, cellWidth: 52 }, 2: { cellWidth: 25, halign: 'center' }, 3: { textColor: cinza }, 4: { cellWidth: 14, halign: 'center' }, 5: { cellWidth: 19, halign: 'center', textColor: cinza } }
       : { 0: { fontStyle: 'bold', cellWidth: 56 }, 1: { textColor: cinza }, 2: { cellWidth: 30, halign: 'center' }, 3: { cellWidth: 16, halign: 'center' }, 4: { cellWidth: 22, halign: 'center', textColor: cinza } },
-    didParseCell: (d) => {
-      // as colunas com selo desenham o texto por conta própria
-      if (d.section === 'body' && (d.column.index === indice('Função') || d.column.index === indice('PDT'))) d.cell.text = ['']
-    },
-    didDrawCell: (d) => {
-      if (d.section !== 'body') return
-      if (d.column.index === indice('Função')) seloNaCelula(doc, d.cell, String(d.cell.raw), tomDaFuncao(d.cell.raw))
-      if (d.column.index === indice('PDT')) {
-        const sim = String(d.cell.raw).toLowerCase() === 'sim'
-        seloNaCelula(doc, d.cell, sim ? 'Sim' : 'Não', sim ? 'verde' : 'cinza')
-      }
-    },
   })
 
   rodape(doc, { texto: `LogZélia · ${escolaNome}`, faixa })

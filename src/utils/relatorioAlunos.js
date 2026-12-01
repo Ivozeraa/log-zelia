@@ -1,6 +1,6 @@
 // Relatório de ocorrências por aluno (Gestão de Alunos): linhas, planilha
 // e fichas individuais em PDF. Sem estado do React, para poder ser testado.
-import { COR, MARGEM, cabecalho, cabecalhoContinuacao, carregarImagem, cartoes, dataHoraAgora, estiloTabela, rodape, seloNaCelula, tituloSecao } from "./pdf/tema";
+import { COR, MARGEM, cabecalho, cabecalhoContinuacao, carregarImagem, cartoes, dataHoraAgora, estiloTabela, rodape, tituloSecao } from "./pdf/tema";
 
 const carregarPdf = () => Promise.all([import("jspdf"), import("jspdf-autotable")])
   .then(([{ jsPDF }, { default: autoTable }]) => ({ jsPDF, autoTable }));
@@ -87,7 +87,6 @@ const formatarDataFicha = (valor) => {
   return dia && mes && ano ? `${dia}/${mes}/${ano}` : String(valor);
 };
 
-const TOM_SITUACAO = { suspenso: "vermelho", expulso: "vermelho", transferido: "cinza", inativo: "cinza" };
 const rotuloSituacao = (s) => {
   const t = String(s || "normal").toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -128,10 +127,10 @@ export async function gerarPdfFichas(rows, { logo, faixa, bibliotecas } = {}) {
     });
 
     // Cartão do aluno
-    doc.setFillColor(...COR.fundo);
-    doc.setDrawColor(...COR.linha);
+    doc.setFillColor(...COR.branco);
+    doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.25);
-    doc.roundedRect(MARGEM, y, largura - 2 * MARGEM, 21, 2.5, 2.5, "FD");
+    doc.roundedRect(MARGEM, y, largura - 2 * MARGEM, 21, 1, 1, "FD");
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
     doc.setTextColor(...COR.texto);
@@ -143,21 +142,20 @@ export async function gerarPdfFichas(rows, { logo, faixa, bibliotecas } = {}) {
     doc.setFontSize(6.5);
     doc.setTextColor(...COR.apagado);
     doc.text("SITUAÇÃO ATUAL", largura - MARGEM - 5, y + 7.5, { align: "right" });
-    const situacao = rotuloSituacao(aluno.status);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.8);
-    const wSelo = doc.getTextWidth(situacao) + 6;
-    seloNaCelula(doc, { x: largura - MARGEM - 5 - wSelo, y: y + 10, width: wSelo, height: 6 }, situacao, TOM_SITUACAO[String(aluno.status || "").toLowerCase()] || "verde");
+    doc.setFontSize(10);
+    doc.setTextColor(...COR.texto);
+    doc.text(rotuloSituacao(aluno.status), largura - MARGEM - 5, y + 14, { align: "right" });
     y += 27;
 
     const historico = [...aluno.ocorrencias].sort((a, b) => (new Date(a.data_ocorrido).getTime() || 0) - (new Date(b.data_ocorrido).getTime() || 0));
     const suspensoes = historico.filter((h) => String(h.categoria || "").toLowerCase().includes("suspens")).length;
     y = cartoes(doc, y, [
-      { rotulo: "Ocorrências", valor: historico.length - suspensoes, tom: historico.length - suspensoes ? "azul" : undefined },
-      { rotulo: "Suspensões", valor: suspensoes, tom: suspensoes ? "vermelho" : undefined },
+      { rotulo: "Ocorrências", valor: historico.length - suspensoes },
+      { rotulo: "Suspensões", valor: suspensoes },
       { rotulo: "Primeiro registro", valor: formatarDataFicha(historico[0]?.data_ocorrido) },
       { rotulo: "Último registro", valor: formatarDataFicha(historico.at(-1)?.data_ocorrido) },
-    ], { altura: 15 });
+    ], { altura: 15, formal: true });
 
     y = tituloSecao(doc, "Histórico disciplinar", y + 1, { detalhe: `${historico.length} registro(s)` });
 
@@ -173,8 +171,9 @@ export async function gerarPdfFichas(rows, { logo, faixa, bibliotecas } = {}) {
       : [];
 
     if (!linhas.length) {
-      doc.setFillColor(...COR.fundo);
-      doc.roundedRect(MARGEM, y + 1, largura - 2 * MARGEM, 16, 2.5, 2.5, "F");
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.25);
+      doc.rect(MARGEM, y + 1, largura - 2 * MARGEM, 16, "S");
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
       doc.setTextColor(...COR.suave);
@@ -182,7 +181,7 @@ export async function gerarPdfFichas(rows, { logo, faixa, bibliotecas } = {}) {
       return;
     }
 
-    const base = estiloTabela({ tamanho: 8.2, paginaSeguinte: () => cabecalhoContinuacao(doc, { titulo: aluno.aluno_nome, subtitulo: "Ficha de ocorrências (continuação)" }) });
+    const base = estiloTabela({ tamanho: 8.2, formal: true, paginaSeguinte: () => cabecalhoContinuacao(doc, { titulo: aluno.aluno_nome, subtitulo: "Ficha de ocorrências (continuação)" }) });
     autoTable(doc, {
       ...base,
       startY: y + 1,
@@ -190,15 +189,12 @@ export async function gerarPdfFichas(rows, { logo, faixa, bibliotecas } = {}) {
       body: linhas,
       columnStyles: {
         0: { cellWidth: 21, fontStyle: "bold" },
-        1: { cellWidth: 24, halign: "center" },
+        1: { cellWidth: 24 },
         2: { cellWidth: 24, textColor: COR.suave },
         3: { cellWidth: 32, textColor: COR.suave },
         4: { cellWidth: "auto" },
       },
-      didParseCell: (d) => { if (d.section === "body" && d.column.index === 1) d.cell.text = [""]; },
-      didDrawCell: (d) => {
-        if (d.section === "body" && d.column.index === 1) seloNaCelula(doc, d.cell, String(d.cell.raw), d.cell.raw === "Suspensão" ? "vermelho" : "azul");
-      },
+      didParseCell: (d) => { if (d.section === "body" && d.column.index === 1 && d.cell.raw === "Suspensão") d.cell.styles.fontStyle = "bold"; },
     });
   });
 
