@@ -30,5 +30,3 @@ lerna-debug.log*
 *.sw?
 
 # Cypress output
-cypress/videos
-cypress/screenshots
