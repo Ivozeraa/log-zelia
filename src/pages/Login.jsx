@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { FaArrowLeft, FaArrowRight, FaEye, FaEyeSlash, FaLock, FaSignInAlt } from "react-icons/fa"
+import { FaArrowLeft, FaArrowRight, FaEye, FaEyeSlash, FaLock, FaSignInAlt } from "../components/ui/iconesIniciais"
 import { Button } from "../components/ui/Button"
 import bgImg from "../assets/images/escola-frente.webp"
 import bgImgSmall from "../assets/images/escola-frente-900.webp"

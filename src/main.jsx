@@ -11,6 +11,22 @@ import { applyTheme } from './theme'
 
 applyTheme()
 
+// Depois de uma nova publicação, quem estava com a versão anterior aberta
+// pode pedir um arquivo que já não existe. Recarrega para buscar a versão
+// atual, no máximo uma vez por minuto (evita ciclo se o problema for outro).
+window.addEventListener("vite:preloadError", (event) => {
+  const chave = "logzelia:ultima-recarga-versao";
+  try {
+    const ultima = Number(sessionStorage.getItem(chave) || 0);
+    if (Date.now() - ultima < 60_000) return;
+    sessionStorage.setItem(chave, String(Date.now()));
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <AuthProvider>
     <SchoolProvider>

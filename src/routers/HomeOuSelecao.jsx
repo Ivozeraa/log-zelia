@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { FaUserGraduate } from "react-icons/fa";
+import { FaUserGraduate } from "../components/ui/iconesIniciais";
 import { useAuth } from "../hooks/useAuth";
 import { useSchoolFeatures } from "../hooks/useSchoolFeatures";
 

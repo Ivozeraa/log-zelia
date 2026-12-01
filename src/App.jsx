@@ -4,10 +4,11 @@ import { useAuth } from "./hooks/useAuth";
 import ProtectedRoute from "./routers/ProtectedRoute";
 import FeatureRoute from "./routers/FeatureRoute";
 import { Login } from "./pages/Login";
-import { ToastProvider } from "./components/ui/ToastProvide";
 import { HomeOuSelecao } from "./routers/HomeOuSelecao";
 
 const Layout = lazy(() => import("./Layout"));
+// Container dos avisos: carregado logo após a primeira pintura, fora do pacote inicial.
+const ToastProvider = lazy(() => import("./components/ui/ToastProvide").then((m) => ({ default: m.ToastProvider })));
 const LegalAndFeedback = lazy(() => import("./components/ui/LegalAndFeedback").then((m) => ({ default: m.LegalAndFeedback })));
 const AnnouncementPopup = lazy(() => import("./components/ui/AnnouncementPopup").then((m) => ({ default: m.AnnouncementPopup })));
 
@@ -56,7 +57,7 @@ function AppOverlays() {
     <>
       <Suspense fallback={null}><LegalAndFeedback /></Suspense>
       {showAnnouncements && <Suspense fallback={null}><AnnouncementPopup /></Suspense>}
-      <ToastProvider />
+      <Suspense fallback={null}><ToastProvider /></Suspense>
     </>
   );
 }
