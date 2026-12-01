@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useEffectEvent } from "react";
 import { FaArrowLeft, FaSearch, FaUsers, FaUserShield, FaBuilding, FaSave } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import { supabase } from "../utils/supabase";
@@ -18,7 +18,6 @@ export const AdminUsuarios = () => {
   const [schoolFilter, setSchoolFilter] = useState("todos");
 
   const load = async () => {
-    setLoading(true);
     const [usersRes, schoolsRes] = await Promise.all([
       supabase.from("usuarios").select("id, nome, email, role_id, escola_id, pdt, created_at").order("nome"),
       supabase.from("escolas").select("id, nome, ativo").order("nome"),
@@ -35,7 +34,9 @@ export const AdminUsuarios = () => {
     setLoading(false);
   };
 
-  useEffect(() => { void load(); }, []);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void load(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
 
   const filteredUsers = useMemo(() => {

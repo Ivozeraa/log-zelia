@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "./useAuth";
 
@@ -17,8 +17,6 @@ export const useNotificacoes = () => {
   const carregar = useCallback(async () => {
     if (!userId) return;
 
-    setLoading(true);
-
     const query = supabase
       .from("notificacoes")
       .select("id, mensagem, lida, aluno_id, criado_em, escola_id, usuario_id")
@@ -34,25 +32,26 @@ export const useNotificacoes = () => {
     setLoading(false);
   }, [userId, userEscolaId, userRoleId]);
 
+  const recarregar = useEffectEvent(() => { void carregar(); });
   useEffect(() => {
-    carregar();
-  }, [carregar]);
+    recarregar();
+  }, [userId, userEscolaId, userRoleId]);
 
   // Escuta inserções em tempo real. A RLS do banco garante que uma
   // notificação destinada a um PDT não seja entregue a outro professor.
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
 
     const channel = supabase
-      .channel(`notificacoes-realtime-${user.id}`)
+      .channel(`notificacoes-realtime-${userId}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "notificacoes",
-          ...(user.role_id !== 1 && user.escola_id
-            ? { filter: `escola_id=eq.${user.escola_id}` }
+          ...(userRoleId !== 1 && userEscolaId
+            ? { filter: `escola_id=eq.${userEscolaId}` }
             : {}),
         },
         (payload) => {
@@ -61,9 +60,9 @@ export const useNotificacoes = () => {
           // Camada extra no cliente para manter a regra de destinatário
           // mesmo caso a configuração de Realtime esteja mais permissiva.
           if (
-            user.role_id !== 1 &&
+            userRoleId !== 1 &&
             notification.usuario_id &&
-            String(notification.usuario_id) !== String(user.id)
+            String(notification.usuario_id) !== String(userId)
           ) {
             return;
           }
@@ -77,7 +76,7 @@ export const useNotificacoes = () => {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [user?.id, user?.escola_id, user?.role_id]);
+  }, [userId, userEscolaId, userRoleId]);
 
   // Marca uma notificação como lida
   const marcarComoLida = useCallback(async (id) => {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { FaExclamationTriangle, FaCheckCircle } from "react-icons/fa";
 import { supabase } from "../utils/supabase";
 import { useAuth } from "../hooks/useAuth";
@@ -24,8 +24,8 @@ export const Home = () => {
   const { user } = useAuth();
   const { school, schools: availableSchools, schoolId, isGlobalAdmin } = useSchool();
   const [open, setOpen] = useState(false);
-  const [escolas, setEscolas] = useState([]);
-  const [selectedEscola, setSelectedEscola] = useState("");
+  // Escola escolhida manualmente (só o administrador global escolhe).
+  const [escolaEscolhida, setSelectedEscola] = useState("");
   const [turmas, setTurmas] = useState([]);
   const [selectedTurma, setSelectedTurma] = useState("");
   const [alunos, setAlunos] = useState([]);
@@ -48,7 +48,15 @@ export const Home = () => {
   const chartContainerRef = useRef(null);
   const [chartWidth, setChartWidth] = useState(0);
 
-  const activeSchoolId = isGlobalAdmin ? selectedEscola : schoolId || "";
+  const escolas = useMemo(() => {
+    if (!user) return [];
+    if (isGlobalAdmin) return availableSchools || [];
+    return schoolId && school ? [school] : [];
+  }, [user, isGlobalAdmin, availableSchools, schoolId, school]);
+  const selectedEscola = isGlobalAdmin
+    ? escolaEscolhida || schoolId || availableSchools?.[0]?.id || ""
+    : schoolId || "";
+  const activeSchoolId = selectedEscola;
 
   useEffect(() => {
     const element = chartContainerRef.current;
@@ -78,7 +86,7 @@ export const Home = () => {
     let active = true;
 
     const loadDashboard = async () => {
-      debugLog("HOME", "loadDashboard", { activeSchoolId, isGlobalAdmin });
+      debugLog("HOME", "loadDashboard", { activeSchoolId });
       if (!activeSchoolId) {
         if (active) {
           setDashboardLoading(false);
@@ -177,28 +185,6 @@ export const Home = () => {
   }, [activeSchoolId]);
 
   useEffect(() => {
-    const loadEscolas = async () => {
-      if (!user) return;
-
-      if (!isGlobalAdmin) {
-        if (!schoolId) {
-          setEscolas([]);
-          setSelectedEscola("");
-          return;
-        }
-        setEscolas(school ? [school] : []);
-        setSelectedEscola((current) => current || schoolId);
-        return;
-      }
-
-      // A lista global já foi obtida por SchoolProvider. Evita refazê-la.
-      setEscolas(availableSchools);
-      setSelectedEscola((current) => current || schoolId || availableSchools[0]?.id || "");
-    };
-    loadEscolas();
-  }, [user?.id, school, schoolId, isGlobalAdmin, availableSchools]);
-
-  useEffect(() => {
     const loadAlunos = async () => {
       if (!selectedTurma) {
         setAlunos([]);
@@ -222,9 +208,6 @@ export const Home = () => {
     loadAlunos();
   }, [selectedTurma]);
 
-  useEffect(() => {
-    if (!isGlobalAdmin && selectedEscola !== schoolId) setSelectedEscola(schoolId || "");
-  }, [isGlobalAdmin, schoolId, selectedEscola]);
 
   const handleConfirmSuspension = async (pending, details) => {
     const { days, startDate, endDate } = details;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useEffectEvent } from "react";
 import { FaCamera, FaCalendarAlt, FaChevronLeft, FaChevronRight, FaClock, FaDoorOpen, FaEdit, FaPlus, FaShieldAlt, FaTrash, FaSave } from "react-icons/fa";
 import { PageTitle } from "../components/ui/PageTitle";
 import { CustomSelect } from "../components/ui/CustomSelect";
@@ -115,9 +115,9 @@ export const FrequenciaManagement = () => {
     setLoading(false);
   };
 
-  useEffect(() => {
-    void load();
-  }, [schoolId, calendarMonth]);
+  // Recarrega ao trocar de escola ou de mês, com a versão atual de load.
+  const recarregar = useEffectEvent(() => { void load(); });
+  useEffect(() => { recarregar(); }, [schoolId, calendarMonth]);
 
   const updateResource = async (habilitado) => {
     if (!resourceId || !schoolId) return;

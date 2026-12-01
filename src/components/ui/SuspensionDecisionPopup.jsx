@@ -57,15 +57,16 @@ export function SuspensionDecisionPopup({ items = [], onConfirm, onDismiss }) {
   const totalPendentes = items.length;
   const endDate = useMemo(() => addDays(startDate, days), [startDate, days]);
 
-  useEffect(() => {
-    if (!pending) return;
+  // Reinicia o formulário quando passa para outra suspensão pendente.
+  const chavePendente = pending ? `${pending.occurrence?.id ?? ""}|${pending.alreadyApplied ? 1 : 0}` : null;
+  const [chaveAnterior, setChaveAnterior] = useState(null);
+  if (pending && chavePendente !== chaveAnterior) {
+    setChaveAnterior(chavePendente);
     setDays(pending.alreadyApplied ? Number(pending.days || 1) : 1);
-    setStartDate(
-      pending.alreadyApplied ? pending.startDate || today() : today(),
-    );
+    setStartDate(pending.alreadyApplied ? pending.startDate || today() : today());
     setNotice("");
     setExpulsionNotice(null);
-  }, [pending?.occurrence?.id, pending?.alreadyApplied]);
+  }
 
   useEffect(() => {
     let cancelled = false;

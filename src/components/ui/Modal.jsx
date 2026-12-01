@@ -3,20 +3,22 @@ import { createPortal } from "react-dom";
 import { FaTimes } from "react-icons/fa";
 
 export const Modal = ({ isOpen, onClose, children, title }) => {
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(isOpen);
   const [animate, setAnimate] = useState(false);
+  const [estavaAberto, setEstavaAberto] = useState(isOpen);
+
+  // Ao abrir, monta na hora; ao fechar, inicia a animação de saída na hora.
+  if (isOpen !== estavaAberto) {
+    setEstavaAberto(isOpen);
+    if (isOpen) setShow(true);
+    else setAnimate(false);
+  }
 
   useEffect(() => {
-    let timeout;
-    if (isOpen) {
-      setShow(true);
-      document.body.style.overflow = "hidden";
-      timeout = setTimeout(() => setAnimate(true), 10);
-    } else {
-      setAnimate(false);
-      document.body.style.overflow = "";
-      timeout = setTimeout(() => setShow(false), 200);
-    }
+    document.body.style.overflow = isOpen ? "hidden" : "";
+    const timeout = isOpen
+      ? setTimeout(() => setAnimate(true), 10)
+      : setTimeout(() => setShow(false), 200);
     return () => clearTimeout(timeout);
   }, [isOpen]);
 

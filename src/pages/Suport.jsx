@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useEffectEvent } from "react";
 import {
   FaHeadset,
   FaQuestionCircle,
@@ -350,7 +350,6 @@ const AdminChamados = () => {
   const [selectedTicket, setSelectedTicket] = useState(null);
 
   const fetchChamados = useCallback(async () => {
-    setLoading(true);
     const { data, error } = await supabase
       .from("chamados")
       .select("*")
@@ -364,9 +363,9 @@ const AdminChamados = () => {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    fetchChamados();
-  }, [fetchChamados]);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void fetchChamados(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
   const handleStatusChange = (updated) => {
     setChamados((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));

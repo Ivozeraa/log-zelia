@@ -74,7 +74,7 @@ export const TeacherSchedule = () => {
 
     void loadSchedule();
     return () => { active = false; };
-  }, [user?.id, user?.escola_id]);
+  }, [user?.id, user?.escola_id, user?.role_id]);
 
 
   const todayLessons = useMemo(() => lessons.filter((lesson) => lesson.day === todayValue).sort((a, b) => a.slot - b.slot), [lessons, todayValue]);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useEffectEvent } from "react";
 import { FaCheck, FaEye, FaEyeSlash, FaSearch, FaStar, FaSpinner, FaBullhorn, FaEdit, FaPlus, FaTrash } from "react-icons/fa";
 import { PageTitle } from "../components/ui/PageTitle";
 import { notify } from "../utils/notify";
@@ -32,7 +32,6 @@ export const AdminFeedbacks = () => {
   const [savingAviso, setSavingAviso] = useState(false);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     const [{ data: feedbackData, error: feedbackError }, { data: avisoData, error: avisoError }] = await Promise.all([
       supabase.from("feedbacks").select("*").order("criado_em", { ascending: false }),
       supabase.from("avisos").select("*").order("criado_em", { ascending: false }),
@@ -44,7 +43,9 @@ export const AdminFeedbacks = () => {
     setLoading(false);
   }, []);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void loadData(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
   const filtered = useMemo(() => {
     const term = busca.trim().toLowerCase();

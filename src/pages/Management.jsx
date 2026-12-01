@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useEffectEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { FaFilePdf, FaUsers } from "react-icons/fa";
 
@@ -27,7 +27,7 @@ export const Management = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const [isDiretor, setIsDiretor] = useState(false);
+  const isDiretor = [1, 2, 3].includes(Number(user?.role_id));
 
   const [users, setUsers] = useState([]);
   const [schools, setSchools] = useState([]);
@@ -64,17 +64,9 @@ export const Management = () => {
 
   const itemsPerPage = 10;
 
+  const carregarAoAbrir = useEffectEvent(() => { void loadData(); });
   useEffect(() => {
-    if (user) {
-      setIsDiretor(
-        user.role_id === 1 || user.role_id === 2 || user.role_id === 3,
-      );
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (!isDiretor) return;
-    loadData();
+    if (isDiretor) carregarAoAbrir();
   }, [isDiretor]);
 
   async function loadData() {

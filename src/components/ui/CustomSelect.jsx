@@ -18,7 +18,6 @@ export const CustomSelect = ({
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [menuMinWidth, setMenuMinWidth] = useState(240);
   const [menuPosition, setMenuPosition] = useState(null);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
@@ -32,10 +31,10 @@ export const CustomSelect = ({
     [isGlobalAdmin, label, options],
   );
 
-  useEffect(() => {
+  const menuMinWidth = useMemo(() => {
     const labels = [placeholder, ...visibleOptions.map((option) => option.label)];
     const maxLength = Math.max(0, ...labels.map((item) => String(item || "").length));
-    setMenuMinWidth(Math.min(Math.max(240, Math.round(maxLength * 7.2 + 72)), 720));
+    return Math.min(Math.max(240, Math.round(maxLength * 7.2 + 72)), 720);
   }, [visibleOptions, placeholder]);
 
   useEffect(() => {

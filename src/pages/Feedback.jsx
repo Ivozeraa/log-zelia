@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useEffectEvent } from "react";
 import {
   FaStar,
   FaCheckCircle,
@@ -396,7 +396,6 @@ const AdminFeedbacks = () => {
   const [selected, setSelected] = useState(null);
 
   const fetchFeedbacks = useCallback(async () => {
-    setLoading(true);
     const { data, error } = await supabase
       .from("feedbacks")
       .select("*")
@@ -410,9 +409,9 @@ const AdminFeedbacks = () => {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    fetchFeedbacks();
-  }, [fetchFeedbacks]);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void fetchFeedbacks(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
   const handleUpdate = (updated) => {
     setFeedbacks((prev) =>

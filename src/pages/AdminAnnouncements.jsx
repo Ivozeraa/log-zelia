@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useEffectEvent } from "react";
 import { FaBullhorn, FaEdit, FaPlus, FaSpinner, FaTrash, FaEye, FaEyeSlash } from "react-icons/fa";
 import { PageTitle } from "../components/ui/PageTitle";
 import { supabase } from "../utils/supabase";
@@ -27,7 +27,6 @@ export const AdminAnnouncements = () => {
   const [busca, setBusca] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
     const { data, error } = await supabase.from("avisos").select("*").order("criado_em", { ascending: false });
     if (error) {
       console.error(error);
@@ -37,7 +36,9 @@ export const AdminAnnouncements = () => {
     setLoading(false);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void load(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
   const filtered = useMemo(() => {
     const term = busca.trim().toLowerCase();

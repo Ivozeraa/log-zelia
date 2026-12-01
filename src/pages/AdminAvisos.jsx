@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { FaBell, FaEdit, FaPlus, FaTrash, FaCheck, FaTimes, FaBold, FaItalic, FaUnderline, FaListUl, FaListOl, FaEraser } from "react-icons/fa";
 import { PageTitle } from "../components/ui/PageTitle";
 import { supabase } from "../utils/supabase";
@@ -57,14 +57,15 @@ export const AdminAvisos = () => {
   const editorRef = useRef(null);
 
   const load = async () => {
-    setLoading(true);
     const { data, error } = await supabase.from("avisos").select("*").order("criado_em", { ascending: false });
     if (error) notify.error("Não foi possível carregar os avisos.");
     else setAvisos(data || []);
     setLoading(false);
   };
 
-  useEffect(() => { void load(); }, []);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void load(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
   // Momento de referência fixado ao abrir a tela.
   const [now] = useState(() => Date.now());
@@ -84,10 +85,13 @@ export const AdminAvisos = () => {
     setModalOpen(true);
   };
 
-  useEffect(() => {
+  // Preenche o editor só ao abrir o modal ou trocar de aviso; reescrevê-lo a
+  // cada tecla moveria o cursor para o início.
+  const preencherEditor = useEffectEvent(() => {
     if (!modalOpen || !editorRef.current) return;
     editorRef.current.innerHTML = sanitizeRichText(form.conteudo);
-  }, [modalOpen, selected]);
+  });
+  useEffect(() => { preencherEditor(); }, [modalOpen, selected]);
 
   const format = (command) => {
     editorRef.current?.focus();

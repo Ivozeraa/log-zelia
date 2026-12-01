@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { SidebarOptions as So } from '../ui/SidebarOptions'
 import { FaHome, FaExclamationCircle, FaPaste, FaCog, FaWrench, FaCalendarAlt, FaBullhorn, FaKey, FaShieldAlt, FaHistory, FaTools, FaChevronDown, FaUserCheck, FaCamera, FaUserGraduate } from 'react-icons/fa'
@@ -10,7 +10,7 @@ export const Sidebar = ({ open, setOpen }) => {
   const { user } = useAuth()
   const location = useLocation()
   const [adminOpen, setAdminOpen] = useState(false)
-  const [frequenciaOpen, setFrequenciaOpen] = useState(false)
+  const [frequenciaOpen, setFrequenciaOpen] = useState(() => location.pathname.startsWith('/app/frequencia'))
 
   const handleClick = () => {
     if (window.innerWidth < 768) {
@@ -30,11 +30,13 @@ export const Sidebar = ({ open, setOpen }) => {
   const canSeeSelecao = [1, 2, 3, 5].includes(Number(user?.role_id)) && !featuresLoading && hasFeature('selecao_ep')
   const isFrequenciaRoute = location.pathname.startsWith('/app/frequencia')
 
-  useEffect(() => {
-    if (isFrequenciaRoute) {
-      setFrequenciaOpen(true)
-    }
-  }, [isFrequenciaRoute])
+  // Abre o submenu ao entrar numa rota de frequência, sem impedir que o
+  // usuário o feche depois (padrão "ajustar estado ao mudar uma prop").
+  const [estavaEmFrequencia, setEstavaEmFrequencia] = useState(isFrequenciaRoute)
+  if (isFrequenciaRoute !== estavaEmFrequencia) {
+    setEstavaEmFrequencia(isFrequenciaRoute)
+    if (isFrequenciaRoute) setFrequenciaOpen(true)
+  }
 
   return (
     <>

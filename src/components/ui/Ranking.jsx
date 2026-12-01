@@ -278,13 +278,10 @@ const RankingTurmas = ({ escolaId, mesLabel, dashboardData }) => {
 
 export const RankingOcorrencias = ({ escolaId, dashboardData }) => {
   const { user } = useAuth()
-  const [mesLabel, setMesLabel] = useState('')
-
-  useEffect(() => {
-    const hoje = new Date()
-    const nomeMes = hoje.toLocaleString('pt-BR', { month: 'long', year: 'numeric' })
-    setMesLabel(nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1))
-  }, [])
+  const [mesLabel] = useState(() => {
+    const nomeMes = new Date().toLocaleString('pt-BR', { month: 'long', year: 'numeric' })
+    return nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1)
+  })
 
   return (
     <div className="flex flex-col gap-5">

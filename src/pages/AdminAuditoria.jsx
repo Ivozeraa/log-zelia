@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useEffectEvent } from "react";
 import {
   FaArrowLeft,
   FaBuilding,
@@ -71,7 +71,6 @@ export const AdminAuditoria = () => {
 
   const load = async ({ silent = false } = {}) => {
     if (silent) setRefreshing(true);
-    else setLoading(true);
 
     const [auditRes, schoolsRes] = await Promise.all([
       supabase
@@ -99,9 +98,9 @@ export const AdminAuditoria = () => {
     else setLoading(false);
   };
 
-  useEffect(() => {
-    void load();
-  }, []);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void load(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
   const filteredEntries = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("pt-BR");

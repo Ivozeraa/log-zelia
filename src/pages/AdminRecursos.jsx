@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useEffectEvent } from "react";
 import {
   FaArrowLeft,
   FaCheckCircle,
@@ -26,7 +26,6 @@ export const AdminRecursos = () => {
   const [form, setForm] = useState({ chave: "", nome: "", descricao: "", ativo: true });
 
   const load = async () => {
-    setLoading(true);
     const [resourcesRes, plansRes, planResourcesRes] = await Promise.all([
       supabase.from("logview_recursos").select("id, chave, nome, descricao, ativo, created_at").order("nome"),
       supabase.from("logview_planos").select("id, chave, nome, ativo").order("preco_mensal"),
@@ -47,7 +46,9 @@ export const AdminRecursos = () => {
     setLoading(false);
   };
 
-  useEffect(() => { void load(); }, []);
+  // Carrega ao abrir a tela usando sempre a versão atual da função.
+  const carregarAoAbrir = useEffectEvent(() => { void load(); });
+  useEffect(() => { carregarAoAbrir(); }, []);
 
   const planMap = useMemo(() => {
     return plans.map((plan) => ({

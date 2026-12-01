@@ -351,8 +351,14 @@ export function useFaceScanner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facingMode]);
 
+  // Mantém a versão mais recente de stopCamera para a limpeza ao desmontar.
+  const stopCameraRef = useRef(stopCamera);
+  useEffect(() => {
+    stopCameraRef.current = stopCamera;
+  });
+
   useEffect(() => () => {
-    stopCamera();
+    stopCameraRef.current();
     detectorRef.current?.tf?.disposeVariables?.();
     detectorRef.current = null;
   }, []);
