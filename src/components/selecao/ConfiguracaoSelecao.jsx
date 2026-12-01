@@ -11,7 +11,7 @@ import {
 } from "../../services/selecaoService";
 import { notify } from "../../utils/notify";
 import { useSchool } from "../../hooks/useSchool";
-import { configDocumento } from "../../utils/selecao/pdfResultado";
+import { configDocumento } from "../../utils/selecao/documentoConfig";
 
 const listaTexto = (texto) => texto.split(/[\n,;]+/).map((t) => t.trim()).filter(Boolean);
 const listaLinhas = (texto) => String(texto || "").split("\n").map((t) => t.trim()).filter(Boolean);

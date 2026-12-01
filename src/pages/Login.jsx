@@ -2,7 +2,8 @@ import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { FaArrowLeft, FaArrowRight, FaEye, FaEyeSlash, FaLock, FaSignInAlt } from "react-icons/fa"
 import { Button } from "../components/ui/Button"
-import bgImg from "../assets/images/escola-frente.jpg"
+import bgImg from "../assets/images/escola-frente.webp"
+import bgImgSmall from "../assets/images/escola-frente-900.webp"
 import logo from "../assets/images/logo-login.png"
 import { notify } from "../utils/notify"
 import { FormInput } from "../components/ui/FormInput"
@@ -64,7 +65,7 @@ export const Login = () => {
   return (
     <main className="min-h-screen bg-slate-950 md:flex">
       <section className="relative hidden min-h-screen overflow-hidden md:flex md:w-[48%] lg:w-[52%]">
-        <img src={bgImg} alt="Escola" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={bgImg} srcSet={`${bgImgSmall} 900w, ${bgImg} 1600w`} sizes="52vw" alt="Escola" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-green-950/90 via-green-900/60 to-slate-950/90" />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-green-950/20" />
         <div className="relative z-10 flex h-full w-full flex-col justify-between p-8 lg:p-12">
@@ -83,7 +84,7 @@ export const Login = () => {
 
       <section className="relative min-h-screen flex-1 overflow-hidden bg-slate-50 dark:bg-slate-950 md:flex md:items-center md:justify-center">
         <div className="relative h-[48svh] min-h-[340px] max-h-[500px] w-full overflow-hidden md:hidden">
-          <img src={bgImg} alt="Escola" className="absolute inset-0 h-full w-full object-cover object-center" />
+          <img src={bgImgSmall} alt="Escola" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover object-center" />
           <div className="absolute inset-0 bg-gradient-to-b from-green-900/45 via-green-800/60 to-slate-950/85" />
           <div className="relative z-10 flex h-full flex-col justify-between px-5 pb-12 pt-5 sm:px-6 sm:pb-14">
             <Link to="/" className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-black/25"><FaArrowLeft className="text-xs" /> Início</Link>
