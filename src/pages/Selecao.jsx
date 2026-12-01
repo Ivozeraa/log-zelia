@@ -20,6 +20,7 @@ import { notify } from "../utils/notify";
 import { baixarAssinatura } from "../services/selecaoService";
 import logoEEEP from "../assets/images/logoEEEP.png";
 import logoSeduc from "../assets/images/logoSeducCE.png";
+import topoMini from "../assets/images/topo_mini.png";
 
 const CHAVE_PROCESSO = "logzelia:selecao:processo";
 
@@ -125,7 +126,8 @@ export function Selecao() {
       if (formato === "excel") await baixarWorkbook(construirPlanilhaResultado({ processo: dados.estrutura.processo, snapshot }), `${nome}.xlsx`);
       else {
         const assinatura = await baixarAssinatura(dados.estrutura.processo.escola_id);
-        construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo: await carregarLogo(), logoDireita: await carregarLogo(logoSeduc), cursoId, assinatura }).save(`${nome}.pdf`);
+        const [logo, logoDireita, faixaRodape] = await Promise.all([carregarLogo(), carregarLogo(logoSeduc), carregarLogo(topoMini)]);
+        construirPdfResultado({ processo: dados.estrutura.processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura, faixaRodape }).save(`${nome}.pdf`);
       }
     } catch (e) {
       console.error(e);

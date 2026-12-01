@@ -144,21 +144,26 @@ function listaCursos(nomes) {
 // Documento
 // ---------------------------------------------------------------------------
 
-const PAGINA = { largura: 210, altura: 297, margem: 12, topo: 42, base: 26 };
+const PAGINA = { largura: 210, altura: 297, margem: 12, topo: 37, base: 30 };
 
-function cabecalhoRodape(doc, cfg, logo, logoDireita) {
+// Cabeçalho: brasão, texto e logo do Governo alinhados pelo mesmo centro
+// vertical (CABECALHO.centro); o texto fica centrado na página e diminui se
+// precisar para não encostar nas logos. Rodapé: endereço + faixa colorida.
+const CABECALHO = { centro: 17, brasao: 24, governoLargura: 30, folga: 3, linha: 32 };
+const FAIXA_RODAPE = { largura: 8002, altura: 330 };
+
+function cabecalhoRodape(doc, cfg, logo, logoDireita, faixaRodape) {
   const { largura, altura, margem } = PAGINA;
+  const { centro, brasao, governoLargura, folga } = CABECALHO;
   if (logo) {
-    try { doc.addImage(logo, "PNG", margem + 2, 5, 22, 22); } catch { /* sem logo */ }
+    try { doc.addImage(logo, "PNG", margem, centro - brasao / 2, brasao, brasao); } catch { /* sem logo */ }
   }
-  // Logo da SEDUC/Governo do Ceará no canto direito (proporção 666×220); sem imagem, usa texto.
+  // Logo da SEDUC/Governo do Ceará (proporção 666×220); sem imagem, usa texto.
   let logoDireitaOk = false;
   if (logoDireita) {
     try {
-      // Mesmo recuo lateral e mesmo centro vertical do brasão da escola (y 5–27).
-      const w = 34;
-      const h = w * (220 / 666);
-      doc.addImage(logoDireita, "PNG", largura - margem - 2 - w, 16 - h / 2, w, h);
+      const h = governoLargura * (220 / 666);
+      doc.addImage(logoDireita, "PNG", largura - margem - governoLargura, centro - h / 2, governoLargura, h);
       logoDireitaOk = true;
     } catch { /* usa o texto */ }
   }
@@ -166,25 +171,47 @@ function cabecalhoRodape(doc, cfg, logo, logoDireita) {
     doc.setTextColor(60, 60, 60);
     doc.setFont("times", "bold");
     doc.setFontSize(9.5);
-    doc.text("GOVERNO DO", largura - margem, 9, { align: "right" });
-    doc.text("ESTADO DO CEARÁ", largura - margem, 13, { align: "right" });
+    doc.text("GOVERNO DO", largura - margem, centro - 3, { align: "right" });
+    doc.text("ESTADO DO CEARÁ", largura - margem, centro + 1, { align: "right" });
     doc.setFont("times", "italic");
     doc.setFontSize(7.5);
-    doc.text("Secretaria da Educação", largura - margem, 16.5, { align: "right" });
+    doc.text("Secretaria da Educação", largura - margem, centro + 4.5, { align: "right" });
   }
 
-  doc.setTextColor(0, 0, 0);
-  doc.setFont("times", "bold");
-  doc.setFontSize(10.5);
-  (cfg.cabecalho || []).filter(Boolean).forEach((l, i) => doc.text(l, largura / 2, 24.5 + i * 4.3, { align: "center" }));
+  // Texto centrado na página, no espaço simétrico livre entre as logos.
+  const linhas = (cfg.cabecalho || []).filter(Boolean);
+  if (linhas.length) {
+    const ocupadoLados = Math.max(brasao, governoLargura) + folga;
+    const larguraLivre = largura - 2 * (margem + ocupadoLados);
+    doc.setTextColor(0, 0, 0);
+    doc.setFont("times", "bold");
+    let tamanho = 10.5;
+    doc.setFontSize(tamanho);
+    while (tamanho > 8 && Math.max(...linhas.map((l) => doc.getTextWidth(l))) > larguraLivre) {
+      tamanho -= 0.25;
+      doc.setFontSize(tamanho);
+    }
+    const entrelinha = tamanho * 0.41;
+    const alturaMaiuscula = tamanho * 0.3528 * 0.66;
+    const primeira = centro + (alturaMaiuscula - (linhas.length - 1) * entrelinha) / 2;
+    linhas.forEach((l, k) => doc.text(l, largura / 2, primeira + k * entrelinha, { align: "center" }));
+  }
   doc.setLineWidth(0.3);
   doc.setDrawColor(0, 0, 0);
-  doc.line(margem, 37.5, largura - margem, 37.5);
+  doc.line(margem, CABECALHO.linha, largura - margem, CABECALHO.linha);
 
+  // Rodapé: linha, endereço e a faixa colorida (topo_mini) na borda da página.
+  const alturaFaixa = faixaRodape ? largura * (FAIXA_RODAPE.altura / FAIXA_RODAPE.largura) : 0;
+  const base = altura - alturaFaixa - 2;
   const rodape = (cfg.rodape || []).filter(Boolean);
-  doc.line(margem, altura - 22, largura - margem, altura - 22);
+  doc.setTextColor(0, 0, 0);
+  doc.setFont("times", "bold");
+  doc.line(margem, base - 13.5, largura - margem, base - 13.5);
   doc.setFontSize(9);
-  rodape.forEach((l, i) => doc.text(l, largura / 2, altura - 17.5 + i * 3.9, { align: "center" }));
+  rodape.forEach((l, k) => doc.text(l, largura / 2, base - 9.3 + k * 3.9, { align: "center" }));
+  if (faixaRodape) {
+    try { doc.addImage(faixaRodape, "PNG", 0, altura - alturaFaixa, largura, alturaFaixa); } catch { /* sem faixa */ }
+  }
 }
 
 function marcaDagua(doc, texto) {
@@ -302,7 +329,7 @@ function garantirEspaco(doc, y, necessario) {
  * @param {string} [p.logoDireita] dataURL da logo SEDUC/Governo do Ceará (canto direito)
  * @param {string} [p.cursoId]    gera só um curso
  */
-export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura }) {
+export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura, faixaRodape }) {
   const cfg = configDocumento(processo, escolaNome);
   const casas = Number(cfg.casas_decimais) || 5;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -432,7 +459,7 @@ export function construirPdfResultadoOficial({ processo, snapshot, escolaNome, l
   const total = doc.getNumberOfPages();
   for (let i = 1; i <= total; i += 1) {
     doc.setPage(i);
-    cabecalhoRodape(doc, cfg, logo, logoDireita);
+    cabecalhoRodape(doc, cfg, logo, logoDireita, faixaRodape);
     if (!snapshot.publicada) marcaDagua(doc, "PRÉVIA — NÃO PUBLICADO");
   }
   doc.setProperties({ title: `${processo?.nome || "Processo seletivo"} — ${resultadoTexto.replace(/,$/, "")}`, creator: "LogZélia" });

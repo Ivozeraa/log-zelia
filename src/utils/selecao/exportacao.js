@@ -251,8 +251,8 @@ function rodapePdf(doc, texto) {
 }
 
 /** PDF do resultado no modelo oficial da escola (ver pdfResultado.js). */
-export function construirPdfResultado({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura }) {
-  return construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura });
+export function construirPdfResultado({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura, faixaRodape }) {
+  return construirPdfResultadoOficial({ processo, snapshot, escolaNome, logo, logoDireita, cursoId, assinatura, faixaRodape });
 }
 
 /** Relatório de inscrições: situação de documentação e inscrição por candidato. */
