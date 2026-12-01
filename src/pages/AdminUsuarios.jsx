@@ -37,7 +37,6 @@ export const AdminUsuarios = () => {
 
   useEffect(() => { void load(); }, []);
 
-  const schoolMap = useMemo(() => new Map(schools.map((school) => [school.id, school])), [schools]);
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("pt-BR");
@@ -155,7 +154,6 @@ export const AdminUsuarios = () => {
             <tbody>
               {loading ? <tr><td colSpan="5" className="px-4 py-8 text-center text-slate-500">Carregando usuários...</td></tr>
                 : filteredUsers.map((user) => {
-                  const school = schoolMap.get(user.escola_id);
                   const isAdmin = Number(user.role_id) === 1;
                   return (
                     <tr key={user.id} className="border-b border-slate-100 align-top dark:border-slate-800">

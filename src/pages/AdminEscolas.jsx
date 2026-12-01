@@ -137,8 +137,6 @@ export const AdminEscolas = () => {
     }
   };
 
-  const roleLabel = (roleId) => ({ 2: "Diretor", 3: "Coordenador", 4: "Professor", 5: "Secretaria" })[Number(roleId)] || "Perfil desconhecido";
-
   const updateUserRole = async (userId, roleId) => {
     const { error } = await supabase.from("usuarios").update({ role_id: Number(roleId) }).eq("id", userId).eq("escola_id", id);
     if (error) {

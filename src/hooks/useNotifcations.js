@@ -11,8 +11,11 @@ export const useNotificacoes = () => {
 
   // Carrega notificações iniciais. Notificações com usuario_id são privadas
   // e ficam visíveis somente para o destinatário (ou para o administrador global).
+  const userId = user?.id;
+  const userRoleId = user?.role_id;
+  const userEscolaId = user?.escola_id;
   const carregar = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
 
     setLoading(true);
 
@@ -22,14 +25,14 @@ export const useNotificacoes = () => {
       .order("criado_em", { ascending: false })
       .limit(30);
 
-    if (user.role_id !== 1 && user.escola_id) {
-      query.eq("escola_id", user.escola_id);
+    if (userRoleId !== 1 && userEscolaId) {
+      query.eq("escola_id", userEscolaId);
     }
 
     const { data } = await query;
     setNotificacoes(data || []);
     setLoading(false);
-  }, [user?.id, user?.escola_id, user?.role_id]);
+  }, [userId, userEscolaId, userRoleId]);
 
   useEffect(() => {
     carregar();

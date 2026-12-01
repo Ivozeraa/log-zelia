@@ -756,7 +756,7 @@ const FeedbackForm = ({ user, onSent }) => {
       recomendaria: recomendaria,
     };
 
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from("feedbacks")
       .insert(payload)
       .select();

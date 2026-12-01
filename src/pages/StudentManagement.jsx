@@ -144,12 +144,11 @@ export const StudentManagement = () => {
   const [deleteAlunoModalOpen, setDeleteAlunoModalOpen] = useState(false);
   const [alunoToDelete, setAlunoToDelete] = useState(null);
   const [deleteAlunoConfirmText, setDeleteAlunoConfirmText] = useState("");
-  const [editEscolaOpen, setEditEscolaOpen] = useState(false);
-  const [editTurmaOpen, setEditTurmaOpen] = useState(false);
-  const [editStatusOpen, setEditStatusOpen] = useState(false);
+  const [, setEditEscolaOpen] = useState(false);
+  const [, setEditTurmaOpen] = useState(false);
+  const [, setEditStatusOpen] = useState(false);
   const modalRef = useRef(null);
 
-  const canEditSchool = user?.role_id === 1;
   const currentSchoolId = selectedEscola || user?.escola_id || "";
 
   const getTurmaName = (id) => turmas.find((turma) => turma.id === id)?.nome || "—";
@@ -162,21 +161,6 @@ export const StudentManagement = () => {
 
   const turmaOptions = [
     { value: "", label: "Todas as turmas" },
-    ...turmas.map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label)),
-  ];
-
-  const origemTurmaOptions = [
-    { value: "", label: "Selecione a turma de origem" },
-    ...turmas.map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label)),
-  ];
-
-  const destinoTurmaOptions = [
-    { value: "", label: "Selecione a turma de destino" },
-    ...turmas.map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label)),
-  ];
-
-  const deleteTurmaOptions = [
-    { value: "", label: "Selecione a turma" },
     ...turmas.map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label)),
   ];
 

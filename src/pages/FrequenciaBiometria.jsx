@@ -368,9 +368,8 @@ const CapturaFacialAluno = ({ aluno, onClose, onCaptured }) => {
                 </div>
                 <div className="pointer-events-none absolute inset-0">
                   {faces.map((face, index) => {
-                    const video = videoRef.current;
-                    if (!face.box || !video?.videoWidth || !video?.videoHeight) return null;
-                    const normalizedBox = getNormalizedFaceBox(face, video.videoWidth, video.videoHeight);
+                    if (!face.box || !face.videoWidth || !face.videoHeight) return null;
+                    const normalizedBox = getNormalizedFaceBox(face, face.videoWidth, face.videoHeight);
                     return (
                       <div
                         key={index}

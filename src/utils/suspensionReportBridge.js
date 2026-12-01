@@ -1,7 +1,6 @@
 import logoLogin from "../assets/images/logo-login.png";
 import topoMini from "../assets/images/topo_mini.png";
 
-const formatDateForReport = (value) => value || "—";
 
 const getReportData = (card, selectedStudent) => {
   const text = card.innerText.replace(/\s+/g, " ").trim();

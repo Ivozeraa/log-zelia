@@ -63,14 +63,14 @@ const methodLabel = (value) => {
   return value || "—";
 };
 
-const useCurrentMonthRange = () => {
+const getCurrentMonthRange = () => {
   const current = today();
   return { start: monthStart(current), end: current };
 };
 
 export const FrequenciaRegistros = () => {
   const { hasFeature, loading: featureLoading } = useSchoolFeatures();
-  const currentMonth = useMemo(() => useCurrentMonthRange(), []);
+  const currentMonth = useMemo(() => getCurrentMonthRange(), []);
   const [startDate, setStartDate] = useState(currentMonth.start);
   const [endDate, setEndDate] = useState(currentMonth.end);
   const [selectedTurma, setSelectedTurma] = useState("");

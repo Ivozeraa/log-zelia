@@ -30,7 +30,7 @@ export const Home = () => {
   const [selectedTurma, setSelectedTurma] = useState("");
   const [alunos, setAlunos] = useState([]);
   const [selectedAlunos, setSelectedAlunos] = useState([]);
-  const [loadingTurmas, setLoadingTurmas] = useState(false);
+  const loadingTurmas = false;
   const [loadingAlunos, setLoadingAlunos] = useState(false);
   const [dataOcorrido, setDataOcorrido] = useState("");
   const [dataInicio, setDataInicio] = useState("");

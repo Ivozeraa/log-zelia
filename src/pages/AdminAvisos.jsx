@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaBell, FaEdit, FaPlus, FaTrash, FaCheck, FaTimes, FaBold, FaItalic, FaUnderline, FaListUl, FaListOl, FaEraser } from "react-icons/fa";
 import { PageTitle } from "../components/ui/PageTitle";
 import { supabase } from "../utils/supabase";
@@ -66,9 +66,10 @@ export const AdminAvisos = () => {
 
   useEffect(() => { void load(); }, []);
 
+  // Momento de referência fixado ao abrir a tela.
+  const [now] = useState(() => Date.now());
   const status = (aviso) => {
     if (!aviso.publicado) return { label: "Oculto", cls: "bg-slate-100 text-slate-500" };
-    const now = Date.now();
     const start = aviso.inicio_em ? new Date(aviso.inicio_em).getTime() : -Infinity;
     const end = aviso.fim_em ? new Date(aviso.fim_em).getTime() : Infinity;
     if (now < start) return { label: "Programado", cls: "bg-amber-100 text-amber-700" };
@@ -136,7 +137,7 @@ export const AdminAvisos = () => {
     await load();
   };
 
-  const visibleCount = useMemo(() => avisos.filter((item) => status(item).label === "Em exibição").length, [avisos]);
+  const visibleCount = avisos.filter((item) => status(item).label === "Em exibição").length;
 
   const modal = modalOpen ? (
     <div className="fixed inset-0 z-[9999] flex h-[100dvh] w-screen items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && setModalOpen(false)}>

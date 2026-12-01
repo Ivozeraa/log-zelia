@@ -163,7 +163,9 @@ export function useFaceScanner() {
         lastResultRef.current = result;
         const detections = result?.face || [];
         const gestures = (result?.gesture || []).map((item) => item?.gesture).filter(Boolean);
-        setFaces(detections);
+        // Guarda o tamanho do vídeo junto com cada rosto: a tela desenha as
+        // marcações sem precisar ler o ref durante a renderização.
+        setFaces(detections.map((item) => ({ ...item, videoWidth: video.videoWidth, videoHeight: video.videoHeight })));
 
         const width = video.videoWidth;
         const height = video.videoHeight;

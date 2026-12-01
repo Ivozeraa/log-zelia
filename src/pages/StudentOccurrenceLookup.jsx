@@ -9,10 +9,6 @@ import { StudentPasswordRecovery } from "./StudentPasswordRecovery";
 import { studentEmailAction } from "../services/studentEmail";
 import logo from "../assets/images/logo.png";
 
-const categoryLabels = { ocorrencia: "Ocorrência", suspensao: "Suspensão" };
-const typeLabels = { indisciplina: "Indisciplina", infrequencia: "Infrequência", atraso: "Atraso", desrespeito: "Desrespeito", outro: "Outro" };
-const formatDate = (value) => { if (!value) return "—"; const [year, month, day] = String(value).split("-").map(Number); return new Intl.DateTimeFormat("pt-BR").format(new Date(year, month - 1, day)); };
-const formatDateTime = (value) => value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—";
 const fieldClass = "student-soft-input h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-4 text-base outline-none transition-colors focus:border-green-600 dark:border-slate-700 dark:bg-slate-950";
 
 const PasswordField = ({ label, value, onChange, placeholder, show, setShow, autoComplete }) => (

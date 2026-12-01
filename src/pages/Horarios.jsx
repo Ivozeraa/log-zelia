@@ -226,14 +226,6 @@ export const Horarios = () => {
     [currentConfig.professores, currentConfig.areas],
   );
 
-  const disciplinaOptions = useMemo(
-    () => currentConfig.disciplinas.map((discipline) => ({
-      value: String(discipline.id),
-      label: `${discipline.nome} · ${byId(currentConfig.areas, discipline.area_id)?.nome || 'Área inválida'}`,
-    })),
-    [currentConfig.disciplinas, currentConfig.areas],
-  );
-
   const professorUsers = useMemo(
     () => usuarios
       .filter((usuario) => Number(usuario.role_id) === PROFESSOR_ROLE_ID)
@@ -320,20 +312,6 @@ export const Horarios = () => {
     });
   };
 
-  const curriculumForTurmas = (turmaIds = []) => {
-    const curriculums = turmaIds.map((turmaId) => getTurmaCurriculum(turmaId));
-    if (!curriculums.length || curriculums.some((item) => !item.curso || !item.serie)) return null;
-    const first = curriculums[0];
-    const same = curriculums.every((item) => item.curso === first.curso && Number(item.serie) === Number(first.serie));
-    return same ? first : null;
-  };
-
-  const normalizeDisciplineText = (value = '') => String(value)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLowerCase();
-
   const GENERAL_DISCIPLINE_NAMES = new Set([
     'lingua portuguesa',
     'portugues',
@@ -352,14 +330,6 @@ export const Horarios = () => {
     'fisica',
     'quimica',
   ]);
-
-  const isGeneralDiscipline = (row) => {
-    const category = normalizeDisciplineText(row?.categoria);
-    const name = normalizeDisciplineText(row?.nome);
-    return category.includes('formacao geral')
-      || category === 'geral'
-      || GENERAL_DISCIPLINE_NAMES.has(name);
-  };
 
   const catalogOptionsForTurmas = (turmaIds = [], professorId = linkDraft.professor_id) => {
     const ids = Array.from(new Set((turmaIds || []).map(String)));
@@ -1098,7 +1068,6 @@ export const Horarios = () => {
   };
 
   const drawPdfFooter = (doc) => {
-  const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
   doc.setDrawColor(203, 213, 225);

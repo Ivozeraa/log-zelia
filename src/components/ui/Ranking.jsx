@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../utils/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { consolidarOcorrencias } from '../../utils/disciplinaryMetrics'
 
 const MEDALS = ['🥇', '🥈', '🥉']
 
@@ -104,12 +103,22 @@ const RankingSkeleton = () => (
   </div>
 )
 
-const getAvatarUrl = (userId) => {
+// Só monta a URL de quem realmente enviou foto: pedir avatar inexistente gera
+// erro 400 no Storage a cada carregamento do painel.
+const avatarCache = new Map()
+
+async function buscarAvatar(userId) {
   if (!userId) return null
-  const { data } = supabase.storage
+  if (avatarCache.has(userId)) return avatarCache.get(userId)
+  const { data, error } = await supabase.storage
     .from('avatars')
-    .getPublicUrl(`${userId}/avatar.png`)
-  return data?.publicUrl || null
+    .list(userId, { limit: 1, search: 'avatar.png' })
+  const arquivo = !error && data?.find((item) => item.name === 'avatar.png')
+  const url = arquivo
+    ? `${supabase.storage.from('avatars').getPublicUrl(`${userId}/avatar.png`).data.publicUrl}?v=${encodeURIComponent(arquivo.updated_at || '')}`
+    : null
+  avatarCache.set(userId, url)
+  return url
 }
 
 const RankingProfessores = ({ escolaId, mesLabel, userId, userName, dashboardData }) => {
@@ -118,10 +127,16 @@ const RankingProfessores = ({ escolaId, mesLabel, userId, userName, dashboardDat
     [dashboardData],
   )
   const top3 = ranking.slice(0, 3)
-  const avatars = useMemo(
-    () => Object.fromEntries(top3.map((professor) => [professor.id, getAvatarUrl(professor.id)])),
-    [top3],
-  )
+  const top3Ids = top3.map((professor) => professor.id).join(',')
+  const [avatars, setAvatars] = useState({})
+  useEffect(() => {
+    let ativo = true
+    const ids = top3Ids ? top3Ids.split(',') : []
+    Promise.all(ids.map(async (id) => [id, await buscarAvatar(id)]))
+      .then((pares) => { if (ativo) setAvatars(Object.fromEntries(pares)) })
+      .catch(() => {})
+    return () => { ativo = false }
+  }, [top3Ids])
   const loading = Boolean(escolaId) && !dashboardData
 
   const myEntry = useMemo(() => {

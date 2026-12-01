@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'supabase/functions']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -23,7 +23,18 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^(_|[A-Z])' }],
+      // Regra nova do React Compiler: sinaliza padrões que funcionam, mas
+      // geram renderizações extras. Fica como aviso para corrigir aos poucos.
+      'react-hooks/set-state-in-effect': 'warn',
     },
+  },
+  {
+    files: ['cypress/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.mocha, cy: 'readonly', Cypress: 'readonly' } },
+  },
+  {
+    files: ['scripts/**/*.{js,cjs,mjs}', '*.config.{js,cjs,mjs}'],
+    languageOptions: { globals: globals.node },
   },
 ])

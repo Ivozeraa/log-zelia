@@ -371,30 +371,17 @@ export const Management = () => {
 
   async function handleExportPDF() {
     try {
-      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-        import("jspdf"),
-        import("jspdf-autotable"),
-      ]);
-      const doc = new jsPDF();
-
-      doc.setFontSize(18);
-      doc.text("Relatório de Usuários", 14, 20);
-
-      const rows = filteredUsers.map((u) => [
-        u.nome,
-        u.email,
-        getRoleLabel(u.role_id),
-        getSchoolName(u.escola_id),
-        u.pdt ? "Sim" : "Não",
-      ]);
-
-      autoTable(doc, {
-        startY: 30,
-        head: [["Nome", "E-mail", "Função", "Escola", "PDT"]],
-        body: rows,
-      });
-
-      doc.save("usuarios.pdf");
+      const { gerarPdfUsuarios } = await import("../utils/pdfUsuarios");
+      await gerarPdfUsuarios(
+        filteredUsers.map((u) => [
+          u.nome || "—",
+          u.email || "—",
+          getRoleLabel(u.role_id) || "—",
+          getSchoolName(u.escola_id) || "—",
+          u.pdt ? "Sim" : "Não",
+          u.created_at ? new Date(u.created_at).toLocaleDateString("pt-BR") : "—",
+        ]),
+      );
 
       notify.success("PDF exportado.");
     } catch (err) {
