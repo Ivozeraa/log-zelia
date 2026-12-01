@@ -134,3 +134,22 @@ describe("validação da configuração", () => {
     expect(validarConfiguracao(MODALIDADES_PADRAO)).toEqual([]);
   });
 });
+
+describe("lista de espera do cotista", () => {
+  it("bairro privada não selecionado aparece na espera do Bairro Privada E da Ampla Privada", () => {
+    const r = rodar([
+      cand("BPR1", "BAIRRO_PRIV", 9), cand("BPR2", "BAIRRO_PRIV", 7),
+      cand("APR1", "AMPLA_PRIV", 8), cand("APR2", "AMPLA_PRIV", 6),
+    ], { BAIRRO_PRIV: 1, AMPLA_PRIV: 1, AMPLA_PUB: 0 });
+    const bairro = lista(r, "BAIRRO_PRIV");
+    const ampla = lista(r, "AMPLA_PRIV");
+    expect(bairro.aprovados.map((e) => e.candidato_id)).toEqual(["BPR1"]);
+    expect(bairro.espera.map((e) => [e.candidato_id, e.posicao_espera])).toEqual([["BPR2", 1]]);
+    expect(ampla.aprovados.map((e) => e.candidato_id)).toEqual(["APR1"]);
+    // BPR2 (média 7) também está na espera da ampla, à frente de APR2 (média 6)
+    expect(ampla.espera.map((e) => [e.candidato_id, e.posicao_espera, e.origem])).toEqual([
+      ["BPR2", 1, "cotista"], ["APR2", 2, "propria"],
+    ]);
+    expect(r.candidatos.BPR2.situacao).toBe("lista_espera");
+  });
+});
