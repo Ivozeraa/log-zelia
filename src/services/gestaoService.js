@@ -136,3 +136,46 @@ export async function ocorrenciasDosAlunos(alunoIds) {
     .select("id, aluno_id, categoria, tipo, descricao, data_ocorrido, professor_nome, ocorrencia_origem_id")
     .in("aluno_id", alunoIds)) || [];
 }
+
+// ---------------------------------------------------------------- portal do aluno
+
+export async function listarRevisoes({ escolaId } = {}) {
+  return conferir(await porEscola(supabase.from("aluno_revisoes")
+    .select("id, status, mensagem, resposta, created_at, respondido_em, aluno_id, ocorrencia_id, aluno:alunos(nome, matricula, turma:turmas(nome)), ocorrencia:ocorrencias(data_ocorrido, categoria, tipo, descricao, professor_nome), respondente:usuarios(nome)")
+    .order("created_at", { ascending: false })
+    .limit(300), escolaId)) || [];
+}
+
+export async function responderRevisao(id, { status, resposta }) {
+  return conferir(await supabase.from("aluno_revisoes")
+    .update({ status, resposta: resposta.trim() })
+    .eq("id", id)
+    .select("id, status, resposta, respondido_em")
+    .single());
+}
+
+export async function listarAvisosAlunos({ escolaId } = {}) {
+  return conferir(await porEscola(supabase.from("avisos_alunos")
+    .select("id, escola_id, titulo, conteudo, inicio_em, fim_em, publicado, created_at")
+    .order("inicio_em", { ascending: false })
+    .limit(100), escolaId)) || [];
+}
+
+export async function salvarAvisoAluno(aviso) {
+  const dados = {
+    escola_id: aviso.escola_id,
+    titulo: aviso.titulo.trim(),
+    conteudo: aviso.conteudo.trim(),
+    inicio_em: aviso.inicio_em,
+    fim_em: aviso.fim_em || null,
+    publicado: Boolean(aviso.publicado),
+  };
+  const consulta = aviso.id
+    ? supabase.from("avisos_alunos").update(dados).eq("id", aviso.id)
+    : supabase.from("avisos_alunos").insert(dados);
+  return conferir(await consulta.select("id, escola_id, titulo, conteudo, inicio_em, fim_em, publicado, created_at").single());
+}
+
+export async function excluirAvisoAluno(id) {
+  conferir(await supabase.from("avisos_alunos").delete().eq("id", id));
+}

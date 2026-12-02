@@ -66,7 +66,7 @@ describe("Gestão · Equipe", () => {
     naRota(<Management />);
     await screen.findByText("Ângela Souza");
     const abas = screen.getByRole("navigation", { name: "Seções da gestão" });
-    expect(within(abas).getAllByRole("link").map((l) => l.textContent)).toEqual(["Equipe", "Alunos", "Senhas dos alunos"]);
+    expect(within(abas).getAllByRole("link").map((l) => l.textContent)).toEqual(["Equipe", "Alunos", "Portal do aluno", "Senhas dos alunos"]);
     // Diretor não vê o filtro de Super Admin nem a coluna de escola (uma escola só)
     expect(screen.queryByRole("button", { name: /Administração/ })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Escola" })).toBeNull();

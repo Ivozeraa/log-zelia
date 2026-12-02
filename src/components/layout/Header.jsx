@@ -47,7 +47,8 @@ export function Header() {
     if (!n.aluno_id) return
     marcarComoLida(n.id)
     setOpenSino(false)
-    navigate("/app/advertencias", { state: { alunoId: n.aluno_id } })
+    if (n.acao === "revisao_solicitada") navigate("/app/gestao/portal-aluno")
+    else navigate("/app/advertencias", { state: { alunoId: n.aluno_id } })
   }
 
   const schoolName = school?.nome || "LogView"

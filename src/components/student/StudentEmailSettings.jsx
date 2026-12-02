@@ -56,11 +56,35 @@ export function StudentEmailSettings({ onEmailAction }) {
     finally { setBusy(false); }
   };
 
+  const remove = async () => {
+    if (!window.confirm("Remover o e-mail de recuperação? Sem ele, só a coordenação pode redefinir sua senha.")) return;
+    setBusy(true);
+    setFailed(false);
+    setNotice("");
+    try {
+      const result = await onEmailAction("remover");
+      setNotice(result.message || "E-mail removido.");
+      await statusRefresh();
+    } catch (err) { setNotice(err.message); setFailed(true); }
+    finally { setBusy(false); }
+  };
+
+  const resend = async () => {
+    setBusy(true);
+    setFailed(false);
+    setNotice("");
+    try {
+      const result = await onEmailAction("confirmar_solicitar", { email: email.trim() });
+      setNotice(result.message || "Novo código enviado.");
+    } catch (err) { setNotice(err.message); setFailed(true); }
+    finally { setBusy(false); }
+  };
+
   return (
-    <section id="student-email" className="mt-6 scroll-mt-20 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7 print:hidden">
+    <section id="student-email" className="scroll-mt-20 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7 print:hidden">
       <h2 className="flex items-center gap-2 text-xl font-bold"><FaEnvelope aria-hidden="true" className="text-green-600" /> E-mail de recuperação</h2>
       <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-        Cadastre e confirme um endereço que você utiliza. Somente após a confirmação ele poderá ajudar a recuperar sua senha.
+        Cadastre um e-mail que você usa. Enviamos um código de 6 números para confirmar; depois disso, se esquecer a senha, você mesmo cria uma nova pelo “Esqueci minha senha”.
       </p>
       {status === null ? <p className="mt-4 text-sm text-slate-500">Consultando seu e-mail...</p> : (
         <>
@@ -68,7 +92,8 @@ export function StudentEmailSettings({ onEmailAction }) {
             {status.verificado
               ? <FaCheckCircle className="mt-0.5 shrink-0 text-green-600" aria-hidden="true" />
               : <FaLock className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />}
-            <span>{status.verificado ? "E-mail confirmado: " + status.email_mascarado : "Nenhum e-mail confirmado nesta conta."}</span>
+            <span className="flex-1">{status.verificado ? "E-mail confirmado: " + status.email_mascarado : "Nenhum e-mail confirmado nesta conta."}</span>
+            {status.verificado && <button type="button" onClick={remove} disabled={busy} className="shrink-0 text-xs font-semibold text-red-600 hover:underline disabled:opacity-60 dark:text-red-400">Remover</button>}
           </div>
           {!status.envio_disponivel && (
             <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
@@ -95,7 +120,8 @@ export function StudentEmailSettings({ onEmailAction }) {
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="submit" disabled={busy} className={buttonStyle}>{busy ? "Verificando..." : "Confirmar e-mail"}</button>
-                <button type="button" disabled={busy} onClick={() => { setPending(false); setCode(""); setNotice(""); }} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-700">Cancelar</button>
+                <button type="button" disabled={busy} onClick={resend} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-700">Reenviar código</button>
+                <button type="button" disabled={busy} onClick={() => { setPending(false); setCode(""); setNotice(""); }} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300">Cancelar</button>
               </div>
             </form>
           )}

@@ -19,6 +19,7 @@ const Occurrences = lazy(() => import("./pages/Occurrences").then((module) => ({
 const Management = lazy(() => import("./pages/Management").then((module) => ({ default: module.Management })));
 const StudentManagement = lazy(() => import("./pages/StudentManagement").then((module) => ({ default: module.StudentManagement })));
 const StudentPasswordReset = lazy(() => import("./pages/StudentPasswordReset").then((module) => ({ default: module.StudentPasswordReset })));
+const PortalAlunoGestao = lazy(() => import("./pages/PortalAlunoGestao").then((module) => ({ default: module.PortalAlunoGestao })));
 const Settings = lazy(() => import("./pages/Settings").then((module) => ({ default: module.Settings })));
 const EditProfile = lazy(() => import("./components/user/EditProfile").then((module) => ({ default: module.EditProfile })));
 const Suporte = lazy(() => import("./pages/Suport").then((module) => ({ default: module.Suporte })));
@@ -74,6 +75,7 @@ function App() {
           <Route path="advertencias" element={<ProtectedRoute allowedRoles={EQUIPE_PEDAGOGICA}><FeatureRoute feature="ocorrencias"><Occurrences /></FeatureRoute></ProtectedRoute>} />
           <Route path="gestao" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><Management /></ProtectedRoute>} />
           <Route path="gestao/alunos" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><StudentManagement /></ProtectedRoute>} />
+          <Route path="gestao/portal-aluno" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><PortalAlunoGestao /></ProtectedRoute>} />
           <Route path="gestao/senhas-alunos" element={<ProtectedRoute allowedRoles={[1, 2, 3]}><StudentPasswordReset /></ProtectedRoute>} />
           <Route path="admin" element={<ProtectedRoute allowedRoles={[1]}><Admin /></ProtectedRoute>} />
           <Route path="admin/escolas/:id" element={<ProtectedRoute allowedRoles={[1]}><AdminEscolas /></ProtectedRoute>} />
