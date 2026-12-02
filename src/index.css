@@ -33,7 +33,7 @@ button, input, select, textarea { font: inherit; }
 
 main div.mb-6.grid.gap-2[class*="md:grid-cols-7"] > button {
   font-family: var(--font-inter) !important;
-  font-size: 14px !important;
+  font-size: 0.875rem !important;
   line-height: 1.25rem !important;
   font-weight: 600 !important;
   letter-spacing: -0.01em;
@@ -48,8 +48,9 @@ select option { background-color: #ffffff !important; color: #0f172a !important;
 select option:hover, select option:focus { background-color: #f1f5f9 !important; }
 
 @media (max-width: 767px) {
-  input, select, textarea { font-size: 16px; }
-  button { font-size: 14px !important; line-height: 1.25; }
+  /* em rem para acompanhar o tamanho de texto escolhido em Acessibilidade */
+  input, select, textarea { font-size: max(16px, 1rem); }
+  button { font-size: 0.875rem !important; line-height: 1.25; }
   table { min-width: 640px; }
   .overflow-x-auto { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 }

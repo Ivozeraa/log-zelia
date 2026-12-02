@@ -256,7 +256,7 @@ export const Frequencia = () => {
         </div>
       )}
 
-      {refreshing && <p className="mt-3 text-center text-[11px] text-slate-400">Atualizando dados...</p>}
+      {refreshing && <p className="mt-3 text-center text-[0.6875rem] text-slate-400">Atualizando dados...</p>}
     </main>
   );
 };

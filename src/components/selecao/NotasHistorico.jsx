@@ -97,7 +97,7 @@ export function NotasHistorico({ regras, notas, onNota, usarConversao, onUsarCon
               <div className="grid grid-cols-4 gap-1.5">
                 {anos.map((ano) => (
                   <label key={ano} className="flex flex-col items-center gap-0.5">
-                    <span className="text-[10px] font-semibold text-slate-500">{ano}º</span>
+                    <span className="text-[0.625rem] font-semibold text-slate-500">{ano}º</span>
                     <CampoNota
                       label={`${d.nome || "Disciplina"} ${ano}º ano`}
                       valor={d.notas?.[String(ano)] ?? ""}
@@ -119,7 +119,7 @@ export function NotasHistorico({ regras, notas, onNota, usarConversao, onUsarCon
                 </select>
               </label>
               {!d.destino && (
-                <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <p className="rounded-lg bg-amber-50 px-2 py-1.5 text-[0.6875rem] text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
                   Sem correspondência: a nota fica guardada, mas só entra na média depois de correlacionada. Dá para fazer isso mais tarde, no detalhe da inscrição.
                 </p>
               )}
@@ -135,7 +135,7 @@ export function NotasHistorico({ regras, notas, onNota, usarConversao, onUsarCon
       )}
 
       <div className="overflow-hidden rounded-xl border border-slate-200 text-sm dark:border-slate-700" role="table" aria-label="Notas por componente e ano">
-        <div role="row" className={`${GRADE} bg-slate-50 py-2 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300 sm:text-xs`}>
+        <div role="row" className={`${GRADE} bg-slate-50 py-2 text-[0.6875rem] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300 sm:text-xs`}>
           <span role="columnheader" className="px-2 sm:px-3"><span className="sm:hidden">Comp.</span><span className="hidden sm:inline">Componente</span></span>
           {anos.map((a) => <span key={a} role="columnheader" className="text-center">{a}º<span className="hidden sm:inline"> ano</span></span>)}
           <span role="columnheader" className="pr-2 text-right">Média</span>
@@ -153,7 +153,7 @@ export function NotasHistorico({ regras, notas, onNota, usarConversao, onUsarCon
                   <CampoNota label={`${comp.nome} ${ano}º ano`} valor={notas?.[comp.codigo]?.[String(ano)] ?? ""} onChange={(v) => onNota(comp.codigo, ano, v)} />
                   {det && (
                     <span
-                      className="mt-0.5 block text-center text-[11px] font-bold tabular-nums text-green-700 dark:text-green-400"
+                      className="mt-0.5 block text-center text-[0.6875rem] font-bold tabular-nums text-green-700 dark:text-green-400"
                       title={`${det.valores.map((v) => `${v.origem}: ${exibir(v.nota)}`).join(" · ")} → média ${exibir(det.resultado)}`}
                     >
                       → {exibir(det.resultado)}

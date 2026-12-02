@@ -417,7 +417,7 @@ export const FrequenciaRegistros = () => {
           </label>
           <button type="button" onClick={() => moveMonth(-1)} className="h-12 w-full rounded-xl border border-slate-300 px-3 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="Mês anterior"><FaChevronLeft /></button>
           <div className="flex h-12 min-w-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center dark:border-slate-700 dark:bg-slate-950">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Período</p>
+            <p className="text-[0.625rem] font-semibold uppercase tracking-wide text-slate-400">Período</p>
             <p className="truncate text-sm font-bold capitalize text-slate-800 dark:text-slate-100">{formatMonth(startDate)}</p>
           </div>
           <button type="button" onClick={() => moveMonth(1)} className="h-12 w-full rounded-xl border border-slate-300 px-3 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800" aria-label="Próximo mês"><FaChevronRight /></button>
@@ -601,7 +601,7 @@ export const FrequenciaRegistros = () => {
                 <div className="mt-5 rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">Carregando calendário...</div>
               ) : (
                 <div className="mt-5">
-                  <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:gap-2 sm:text-xs">
+                  <div className="grid grid-cols-7 gap-1.5 text-center text-[0.625rem] font-bold uppercase tracking-wide text-slate-400 sm:gap-2 sm:text-xs">
                     {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((day) => <div key={day} className="py-2">{day}</div>)}
                   </div>
                   <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
@@ -625,17 +625,17 @@ export const FrequenciaRegistros = () => {
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{cell.day}</span>
-                          {cell.status === "presente" && <FaCalendarCheck className="text-[10px] text-green-600" />}
-                          {cell.status === "falta" && <span className="text-[9px] font-black text-red-600">F</span>}
-                          {cell.status === "nao_letivo" && <span className="text-[9px] font-black text-amber-600">N</span>}
+                          {cell.status === "presente" && <FaCalendarCheck className="text-[0.625rem] text-green-600" />}
+                          {cell.status === "falta" && <span className="text-[0.5625rem] font-black text-red-600">F</span>}
+                          {cell.status === "nao_letivo" && <span className="text-[0.5625rem] font-black text-amber-600">N</span>}
                         </div>
-                        <p className="mt-1 hidden text-[10px] font-semibold sm:block">
+                        <p className="mt-1 hidden text-[0.625rem] font-semibold sm:block">
                           {cell.status === "presente" ? `Entrada ${formatTime(cell.record?.entrada)}` : cell.status === "falta" ? "Falta" : cell.status === "nao_letivo" ? (cell.record?.calendario_nome || "Não letivo") : cell.status === "fim_de_semana" ? "Fim de semana" : "—"}
                         </p>
                       </div>
                     ))}
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-slate-500">
+                  <div className="mt-4 flex flex-wrap gap-3 text-[0.6875rem] text-slate-500">
                     <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-green-100" /> Presente</span>
                     <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-red-100" /> Falta</span>
                     <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-100" /> Não letivo</span>
@@ -762,12 +762,12 @@ export const FrequenciaRegistros = () => {
               <button type="button" onClick={() => setDetails(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Fechar"><FaTimes /></button>
             </div>
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[10px] uppercase text-slate-400">Data</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{formatDate(details.data)}</p></div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[10px] uppercase text-slate-400">Horário</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{formatTime(details.registrado_em)}</p></div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[10px] uppercase text-slate-400">Tipo</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{details.tipo === "entrada" ? "Entrada" : "Saída"}</p></div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[10px] uppercase text-slate-400">Método</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{methodLabel(details.metodo)}</p></div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[10px] uppercase text-slate-400">Ponto</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{details.ponto_nome || "Não informado"}</p></div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[10px] uppercase text-slate-400">Status</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{details.status || "—"}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[0.625rem] uppercase text-slate-400">Data</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{formatDate(details.data)}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[0.625rem] uppercase text-slate-400">Horário</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{formatTime(details.registrado_em)}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[0.625rem] uppercase text-slate-400">Tipo</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{details.tipo === "entrada" ? "Entrada" : "Saída"}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[0.625rem] uppercase text-slate-400">Método</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{methodLabel(details.metodo)}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[0.625rem] uppercase text-slate-400">Ponto</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{details.ponto_nome || "Não informado"}</p></div>
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p className="text-[0.625rem] uppercase text-slate-400">Status</p><p className="mt-1 font-semibold text-slate-800 dark:text-white">{details.status || "—"}</p></div>
             </div>
             <button type="button" onClick={() => setDetails(null)} className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700"><FaCheckCircle /> Fechar</button>
           </div>

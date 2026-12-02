@@ -212,9 +212,9 @@ export function CandidatoForm({ open, onClose, estrutura, candidatos, candidato,
               <button
                 type="button"
                 onClick={() => (i < etapa || editando ? setEtapa(i) : undefined)}
-                className={`flex w-full flex-col items-start gap-1 rounded-xl border px-2 py-2 text-left text-[11px] font-semibold transition sm:px-3 sm:text-xs ${i === etapa ? "border-green-600 bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-300" : i < etapa ? "border-green-200 text-green-700 dark:border-green-900 dark:text-green-400" : "border-slate-200 text-slate-400 dark:border-slate-700"}`}
+                className={`flex w-full flex-col items-start gap-1 rounded-xl border px-2 py-2 text-left text-[0.6875rem] font-semibold transition sm:px-3 sm:text-xs ${i === etapa ? "border-green-600 bg-green-50 text-green-800 dark:bg-green-950/40 dark:text-green-300" : i < etapa ? "border-green-200 text-green-700 dark:border-green-900 dark:text-green-400" : "border-slate-200 text-slate-400 dark:border-slate-700"}`}
               >
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${i < etapa ? "bg-green-600 text-white" : i === etapa ? "bg-green-700 text-white" : "bg-slate-200 text-slate-500 dark:bg-slate-700"}`}>
+                <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[0.625rem] ${i < etapa ? "bg-green-600 text-white" : i === etapa ? "bg-green-700 text-white" : "bg-slate-200 text-slate-500 dark:bg-slate-700"}`}>
                   {i < etapa ? <FaCheck /> : i + 1}
                 </span>
                 <span className="hidden sm:block">{nome}</span>

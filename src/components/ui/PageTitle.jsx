@@ -21,7 +21,7 @@ export const PageTitle = ({ title, subtitle, showSchool = true }) => {
         </p>
       )}
       {showSchool && schoolLabel && (
-        <div className="mt-2 inline-flex max-w-full items-center rounded-full border border-green-200 bg-green-50 px-3 py-1 text-[11px] font-semibold text-green-700 dark:border-green-900/60 dark:bg-green-950/30 dark:text-green-300">
+        <div className="mt-2 inline-flex max-w-full items-center rounded-full border border-green-200 bg-green-50 px-3 py-1 text-[0.6875rem] font-semibold text-green-700 dark:border-green-900/60 dark:bg-green-950/30 dark:text-green-300">
           <span className="truncate" title={schoolLabel}>
             {schoolLabel}
           </span>

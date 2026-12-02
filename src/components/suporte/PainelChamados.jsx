@@ -86,7 +86,7 @@ export const AdminChamados = () => {
             >
               <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
               {cfg.label}
-              <span className="rounded-full bg-white/60 dark:bg-slate-800 px-1.5 py-px text-[10px] font-bold">
+              <span className="rounded-full bg-white/60 dark:bg-slate-800 px-1.5 py-px text-[0.625rem] font-bold">
                 {statusCounts[key] ?? 0}
               </span>
             </button>

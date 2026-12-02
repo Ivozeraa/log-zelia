@@ -32,11 +32,11 @@ export function SchoolSwitcher({ compact = false }) {
         ))}
       </select>
       <FaChevronDown
-        className="pointer-events-none absolute right-3 text-[10px] text-slate-400"
+        className="pointer-events-none absolute right-3 text-[0.625rem] text-slate-400"
         aria-hidden="true"
       />
       {school?.cidade && (
-        <span className="hidden text-[10px] text-slate-400 xl:inline">
+        <span className="hidden text-[0.625rem] text-slate-400 xl:inline">
           {school.cidade}
         </span>
       )}

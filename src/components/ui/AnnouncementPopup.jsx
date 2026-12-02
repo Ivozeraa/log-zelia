@@ -120,7 +120,7 @@ export function AnnouncementPopup() {
             <Icon size={18} />
           </div>
 
-          <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em]">
+          <span className="rounded-full bg-white/15 px-2.5 py-1 text-[0.625rem] font-black uppercase tracking-[0.14em]">
             {labels[announcement.tipo] || "Aviso"}
           </span>
 
@@ -131,7 +131,7 @@ export function AnnouncementPopup() {
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           <div
-            className="text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-[15px] sm:leading-7 [&_p]:m-0 [&_p+_p]:mt-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1"
+            className="text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-[0.9375rem] sm:leading-7 [&_p]:m-0 [&_p+_p]:mt-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1"
             dangerouslySetInnerHTML={{ __html: contentHtml }}
           />
         </div>

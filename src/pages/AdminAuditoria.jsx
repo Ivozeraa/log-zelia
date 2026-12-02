@@ -252,7 +252,7 @@ export const AdminAuditoria = () => {
                     <tr key={entry.id} className="border-b border-slate-100 align-top dark:border-slate-800">
                       <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-500 dark:text-slate-400">{formatDate(entry.created_at)}</td>
                       <td className="px-4 py-4"><span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700 dark:bg-green-950/40 dark:text-green-400">{actionLabels[entry.acao] || entry.acao}</span></td>
-                      <td className="px-4 py-4"><p className="font-medium text-slate-800 dark:text-white">{entityLabels[entry.entidade] || entry.entidade}</p><p className="mt-1 max-w-48 truncate text-[11px] text-slate-400" title={entry.entidade_id || ""}>{entry.entidade_id || "Sem ID"}</p></td>
+                      <td className="px-4 py-4"><p className="font-medium text-slate-800 dark:text-white">{entityLabels[entry.entidade] || entry.entidade}</p><p className="mt-1 max-w-48 truncate text-[0.6875rem] text-slate-400" title={entry.entidade_id || ""}>{entry.entidade_id || "Sem ID"}</p></td>
                       <td className="px-4 py-4 text-slate-700 dark:text-slate-200">{entry.escolas?.nome || "Global / não vinculada"}</td>
                       <td className="px-4 py-4"><p className="font-medium text-slate-700 dark:text-slate-200">{entry.usuarios?.nome || "Não informado"}</p><p className="mt-1 text-xs text-slate-400">{entry.usuarios?.email || "—"}</p></td>
                       <td className="px-4 py-4">

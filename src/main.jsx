@@ -3,6 +3,7 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/montserrat'
 import './index.css'
 import './darkmode.css'
+import './acessibilidade.css'
 import App from './App.jsx'
 import { AuthProvider } from "./contexts/AuthContext.jsx"
 import { SchoolProvider } from "./contexts/SchoolContext.jsx"
@@ -11,8 +12,10 @@ import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 
 import { applyTheme } from './theme'
+import { aplicarAcessibilidade } from './acessibilidade'
 
 applyTheme()
+aplicarAcessibilidade()
 
 // Depois de uma nova publicação, quem estava com a versão anterior aberta
 // pode pedir um arquivo que já não existe. Recarrega para buscar a versão

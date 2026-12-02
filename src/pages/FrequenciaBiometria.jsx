@@ -325,7 +325,7 @@ const CapturaFacialAluno = ({ aluno, onClose, onCaptured }) => {
           </button>
           <div className="min-w-0 text-center">
             <p className="truncate text-sm font-black tracking-tight sm:text-lg">CADASTRO FACIAL</p>
-            <p className="mt-0.5 truncate text-[11px] text-white/55 sm:text-xs">{aluno.nome}</p>
+            <p className="mt-0.5 truncate text-[0.6875rem] text-white/55 sm:text-xs">{aluno.nome}</p>
           </div>
           <button type="button" onClick={() => void switchCamera()} disabled={!cameraReady} aria-label="Alternar câmera" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-base transition hover:bg-white/10 disabled:opacity-40">
             <FaArrowLeft className="rotate-180" />
@@ -337,7 +337,7 @@ const CapturaFacialAluno = ({ aluno, onClose, onCaptured }) => {
         <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
           <div className="mb-3 rounded-xl border border-amber-400/60 bg-amber-500/10 px-4 py-2.5 text-center">
             <p className="text-sm font-bold sm:text-base">OLHE DIRETAMENTE PARA A CÂMERA</p>
-            <p className="mt-0.5 text-[11px] text-white/55 sm:text-xs">Use boa iluminação e mantenha o rosto centralizado.</p>
+            <p className="mt-0.5 text-[0.6875rem] text-white/55 sm:text-xs">Use boa iluminação e mantenha o rosto centralizado.</p>
           </div>
 
           <div className="relative min-h-[50vh] flex-1 overflow-hidden rounded-2xl border-2 border-white/20 bg-black shadow-2xl sm:min-h-[55vh]">
@@ -356,7 +356,7 @@ const CapturaFacialAluno = ({ aluno, onClose, onCaptured }) => {
             {cameraReady && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-5 sm:p-10">
                 <div className={`relative h-[min(68vh,640px)] w-[min(82vw,400px)] max-w-[420px] rounded-[48%] border-[3px] transition-all duration-200 ${faceQuality.ready ? "border-emerald-400 shadow-[0_0_0_9999px_rgba(0,0,0,.30),0_0_35px_rgba(52,211,153,.55)]" : "border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,.34)]"}`}>
-                  <div className={`absolute left-1/2 top-4 z-20 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1.5 text-[10px] font-bold shadow-lg backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs ${faceQuality.ready ? "bg-emerald-500 text-white" : "bg-black/65 text-white"}`}>
+                  <div className={`absolute left-1/2 top-4 z-20 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.625rem] font-bold shadow-lg backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs ${faceQuality.ready ? "bg-emerald-500 text-white" : "bg-black/65 text-white"}`}>
                     {faceQuality.ready ? "✓ Rosto pronto" : "CENTRALIZE O ROSTO"}
                   </div>
                   <div className="absolute -left-[3px] -top-[3px] h-10 w-10 rounded-tl-[48%] border-l-4 border-t-4 border-white sm:h-14 sm:w-14" />

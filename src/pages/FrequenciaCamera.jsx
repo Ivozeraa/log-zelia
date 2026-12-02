@@ -178,7 +178,7 @@ export const FrequenciaCamera = ({ onExit, points = [], pointId, onPointChange }
           </button>
           <div className="min-w-0 text-center">
             <p className="truncate text-lg font-black tracking-tight sm:text-2xl">FREQUÊNCIA</p>
-            <div className="mt-0.5 flex items-center justify-center gap-2 text-[10px] font-semibold text-white/55 sm:text-xs">
+            <div className="mt-0.5 flex items-center justify-center gap-2 text-[0.625rem] font-semibold text-white/55 sm:text-xs">
               <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.8)]" />
               ONLINE <span>•</span> TERMINAL DE PRESENÇA
             </div>
@@ -188,7 +188,7 @@ export const FrequenciaCamera = ({ onExit, points = [], pointId, onPointChange }
               <select
                 value={pointId || ""}
                 onChange={(event) => onPointChange?.(event.target.value)}
-                className="hidden max-w-[9rem] truncate rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-[11px] font-semibold text-white/80 outline-none sm:block"
+                className="hidden max-w-[9rem] truncate rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-[0.6875rem] font-semibold text-white/80 outline-none sm:block"
               >
                 {points.map((point) => <option key={point.id} value={point.id} className="text-black">{point.nome}</option>)}
               </select>
@@ -209,8 +209,8 @@ export const FrequenciaCamera = ({ onExit, points = [], pointId, onPointChange }
             : "border-amber-400/60 bg-amber-500/10"
           }`}>
             <p className="text-sm font-bold tracking-wide sm:text-base">{bigMessage}</p>
-            {statusDetail && <p className="mt-0.5 text-[11px] text-white/70 sm:text-xs">{statusDetail}</p>}
-            {!statusDetail && phase === "aguardando" && <p className="mt-0.5 text-[11px] text-white/55 sm:text-xs">Mantenha o rosto centralizado dentro da moldura.</p>}
+            {statusDetail && <p className="mt-0.5 text-[0.6875rem] text-white/70 sm:text-xs">{statusDetail}</p>}
+            {!statusDetail && phase === "aguardando" && <p className="mt-0.5 text-[0.6875rem] text-white/55 sm:text-xs">Mantenha o rosto centralizado dentro da moldura.</p>}
           </div>
 
           <div className="relative min-h-[56vh] flex-1 overflow-hidden rounded-2xl border-2 border-white/20 bg-black shadow-2xl sm:min-h-[60vh]">
@@ -281,13 +281,13 @@ export const FrequenciaCamera = ({ onExit, points = [], pointId, onPointChange }
                     <FaCheckCircle className="text-emerald-300" />
                     <span>{confirmation.nome}</span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-emerald-200 sm:text-xs">
+                  <p className="mt-0.5 text-[0.6875rem] text-emerald-200 sm:text-xs">
                     {confirmation.tipo === "entrada" ? "Entrada" : "Saída"} registrada às {confirmation.horario}
                   </p>
                 </div>
               )}
 
-              <div className="mt-2 text-center text-[10px] text-white/45 sm:text-xs">
+              <div className="mt-2 text-center text-[0.625rem] text-white/45 sm:text-xs">
                 A câmera permanece ativa continuamente. Nenhuma imagem é armazenada.
               </div>
             </div>

@@ -119,7 +119,7 @@ export function PainelSelecao({ dados, irParaCandidatos }) {
                       </span>
                     </div>
                     <ProgressBar value={l.preenchidas} max={l.vagasTotal} tone={l.preenchidas < l.vagasTotal ? "amber" : "green"} />
-                    <span className="text-[11px] text-slate-500">{l.inscritos} inscrito(s) · {l.deferidos} deferido(s) · {l.espera} na espera</span>
+                    <span className="text-[0.6875rem] text-slate-500">{l.inscritos} inscrito(s) · {l.deferidos} deferido(s) · {l.espera} na espera</span>
                   </button>
                 ))}
               </div>

@@ -509,7 +509,7 @@ export const FrequenciaManagement = () => {
               </div>
 
               <div>
-                <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold uppercase tracking-wide text-slate-400 sm:gap-2 sm:text-xs">
+                <div className="grid grid-cols-7 gap-1.5 text-center text-[0.625rem] font-bold uppercase tracking-wide text-slate-400 sm:gap-2 sm:text-xs">
                   {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((day) => <div key={day} className="py-2">{day}</div>)}
                 </div>
                 <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
@@ -522,14 +522,14 @@ export const FrequenciaManagement = () => {
                     }`}>
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{cell.day}</span>
-                        {cell.event && <button type="button" disabled={calendarDeleting === cell.event.id} onClick={() => void removeCalendarEvent(cell.event)} className="text-[10px] text-slate-400 hover:text-red-600" title="Remover exceção"><FaTrash /></button>}
+                        {cell.event && <button type="button" disabled={calendarDeleting === cell.event.id} onClick={() => void removeCalendarEvent(cell.event)} className="text-[0.625rem] text-slate-400 hover:text-red-600" title="Remover exceção"><FaTrash /></button>}
                       </div>
-                      {cell.event && <p className="mt-1 line-clamp-2 text-[10px] font-semibold text-slate-700 dark:text-slate-200">{cell.event.nome}</p>}
-                      {!cell.event && <p className="mt-1 text-[10px] text-slate-400">{cell.weekend ? "Fim de semana" : "Letivo"}</p>}
+                      {cell.event && <p className="mt-1 line-clamp-2 text-[0.625rem] font-semibold text-slate-700 dark:text-slate-200">{cell.event.nome}</p>}
+                      {!cell.event && <p className="mt-1 text-[0.625rem] text-slate-400">{cell.weekend ? "Fim de semana" : "Letivo"}</p>}
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-slate-500">
+                <div className="mt-4 flex flex-wrap gap-3 text-[0.6875rem] text-slate-500">
                   <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-green-100" /> Dia letivo especial</span>
                   <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-100" /> Não letivo</span>
                   <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-slate-100" /> Regra padrão</span>
@@ -576,9 +576,9 @@ export const FrequenciaManagement = () => {
                   <div key={audit.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                     <div className="flex items-center justify-between gap-3">
                       <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-100">{String(audit.acao || "").replaceAll("_", " ")}</p>
-                      <time className="shrink-0 text-[10px] text-slate-400">{new Date(audit.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>
+                      <time className="shrink-0 text-[0.625rem] text-slate-400">{new Date(audit.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>
                     </div>
-                    {audit.detalhes && <p className="mt-1 truncate text-[10px] text-slate-500">{audit.detalhes.aluno_id ? `Aluno: ${audit.detalhes.aluno_id}` : audit.detalhes.nome ? audit.detalhes.nome : ""}</p>}
+                    {audit.detalhes && <p className="mt-1 truncate text-[0.625rem] text-slate-500">{audit.detalhes.aluno_id ? `Aluno: ${audit.detalhes.aluno_id}` : audit.detalhes.nome ? audit.detalhes.nome : ""}</p>}
                   </div>
                 ))}
               </div>

@@ -1,0 +1,57 @@
+/* Preferências de acessibilidade (ver src/acessibilidade.js). */
+
+/* ---- Alto contraste: textos secundários e bordas mais escuros (ou mais claros no modo escuro). */
+html.alto-contraste {
+  --color-slate-400: oklch(44.6% 0.043 257.281);
+  --color-slate-500: oklch(37.2% 0.044 257.287);
+  --color-gray-400: oklch(44.6% 0.03 256.802);
+  --color-gray-500: oklch(37.3% 0.034 259.733);
+  --lv-text-muted: #334155;
+}
+html.dark.alto-contraste {
+  --color-slate-400: oklch(92.9% 0.013 255.508);
+  --color-slate-500: oklch(86.9% 0.022 252.894);
+  --color-gray-400: oklch(92.8% 0.006 264.531);
+  --color-gray-500: oklch(87.2% 0.01 258.338);
+  --lv-text-muted: #e2e8f0;
+}
+html.alto-contraste [class~="border-slate-100"],
+html.alto-contraste [class~="border-slate-200"],
+html.alto-contraste [class~="border-gray-200"],
+html.alto-contraste input,
+html.alto-contraste select,
+html.alto-contraste textarea {
+  border-color: #64748b !important;
+}
+html.dark.alto-contraste [class~="dark:border-slate-700"],
+html.dark.alto-contraste [class~="dark:border-slate-800"],
+html.dark.alto-contraste [class~="dark:border-gray-700"],
+html.dark.alto-contraste input,
+html.dark.alto-contraste select,
+html.dark.alto-contraste textarea {
+  border-color: #94a3b8 !important;
+}
+html.alto-contraste ::placeholder { color: #475569 !important; opacity: 1; }
+html.dark.alto-contraste ::placeholder { color: #cbd5e1 !important; }
+
+/* ---- Espaçamento de texto ampliado (WCAG 1.4.12): ajuda na leitura, inclusive para dislexia. */
+html.texto-espacado body {
+  letter-spacing: 0.04em;
+  word-spacing: 0.14em;
+}
+html.texto-espacado :is(p, li, td, th, label, dd, dt, blockquote) {
+  line-height: 1.7;
+}
+
+/* ---- Links sublinhados no conteúdo (menus e abas ficam como estão). */
+html.sublinhar-links main a:not(nav a):not([role="tab"]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- Foco do teclado bem visível. */
+html.foco-destacado *:focus-visible {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 6px rgb(245 158 11 / 0.25) !important;
+}

@@ -36,7 +36,7 @@ function valorLegivel(campo, v, ctx) {
 function Info({ label, children }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
+      <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
       <p className="truncate text-sm text-slate-900 dark:text-white" title={typeof children === "string" ? children : undefined}>{children || "—"}</p>
     </div>
   );
@@ -138,17 +138,17 @@ export function CandidatoDetalhe({ open, onClose, candidato, estrutura, docInfo,
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <p className="text-[11px] font-semibold uppercase text-slate-500">Documentação</p>
+            <p className="text-[0.6875rem] font-semibold uppercase text-slate-500">Documentação</p>
             <StatusBadge mapa={SITUACOES_DOCUMENTACAO} valor={docInfo.situacao} />
             <p className="mt-1 text-xs text-slate-500">{docInfo.entregues}/{docInfo.total} entregues</p>
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <p className="text-[11px] font-semibold uppercase text-slate-500">Inscrição</p>
+            <p className="text-[0.6875rem] font-semibold uppercase text-slate-500">Inscrição</p>
             <StatusBadge mapa={SITUACOES_INSCRICAO} valor={candidato.situacao_inscricao} />
             {candidato.motivo_situacao && <p className="mt-1 truncate text-xs text-slate-500" title={candidato.motivo_situacao}>{candidato.motivo_situacao}</p>}
           </div>
           <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <p className="text-[11px] font-semibold uppercase text-slate-500">Classificação (prévia)</p>
+            <p className="text-[0.6875rem] font-semibold uppercase text-slate-500">Classificação (prévia)</p>
             <StatusBadge mapa={SITUACOES_CLASSIFICACAO} valor={cls?.situacao || "sem_classificacao"} />
             <p className="mt-1 text-xs text-slate-500">Média {formatarMedia(calc?.media, regras.casas_decimais_exibicao)}</p>
           </div>
@@ -221,7 +221,7 @@ export function CandidatoDetalhe({ open, onClose, candidato, estrutura, docInfo,
                 <div className="min-w-0">
                   <p className="font-medium text-slate-800 dark:text-slate-100">{tipo.nome} {!tipo.obrigatorio && <Badge>opcional</Badge>}</p>
                   {documento?.observacao && <p className="text-xs text-red-600 dark:text-red-400">{documento.observacao}</p>}
-                  {documento?.atualizado_em && <p className="text-[11px] text-slate-400">Atualizado em {new Date(documento.atualizado_em).toLocaleString("pt-BR")}</p>}
+                  {documento?.atualizado_em && <p className="text-[0.6875rem] text-slate-400">Atualizado em {new Date(documento.atualizado_em).toLocaleString("pt-BR")}</p>}
                 </div>
                 {documento ? (
                   <div className="flex flex-wrap gap-1">

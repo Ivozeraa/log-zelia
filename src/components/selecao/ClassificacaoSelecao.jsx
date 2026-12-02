@@ -14,7 +14,7 @@ function ListaModalidade({ lista, casas, onAbrir, nomeMod }) {
         <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${aprovado ? "bg-green-700 text-white" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{e.posicao}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium text-slate-900 dark:text-white">{e.nome}</span>
-          <span className="text-[11px] text-slate-500">nº {e.numero_inscricao} · nasc. {formatarData(e.data_nascimento)}{e.origem === "cotista" ? " · veio da cota" : ""}{!aprovado ? ` · ${e.posicao_espera}º na espera` : ""}</span>
+          <span className="text-[0.6875rem] text-slate-500">nº {e.numero_inscricao} · nasc. {formatarData(e.data_nascimento)}{e.origem === "cotista" ? " · veio da cota" : ""}{!aprovado ? ` · ${e.posicao_espera}º na espera` : ""}</span>
         </span>
         {e.empate_nao_resolvido && <FaExclamationTriangle className="shrink-0 text-red-500" title="Empate não resolvido pelo edital" />}
         <span className="shrink-0 font-semibold tabular-nums">{formatarMedia(e.media, casas)}</span>
@@ -53,7 +53,7 @@ function ListaModalidade({ lista, casas, onAbrir, nomeMod }) {
       ) : (
         <ul>
           {lista.aprovados.map((e) => linha(e, true))}
-          {lista.espera.length > 0 && <li className="bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800/60">Classificáveis (lista de espera)</li>}
+          {lista.espera.length > 0 && <li className="bg-slate-50 px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800/60">Classificáveis (lista de espera)</li>}
           {lista.espera.map((e) => linha(e, false))}
         </ul>
       )}

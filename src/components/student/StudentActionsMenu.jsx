@@ -59,7 +59,7 @@ export function StudentActionsMenu({
       >
         <FaBars aria-hidden="true" />
         Menu
-        <FaChevronDown aria-hidden="true" className={`text-[10px] text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        <FaChevronDown aria-hidden="true" className={`text-[0.625rem] text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div role="menu" aria-label="Menu do aluno" className="absolute right-0 top-full z-[100] mt-2 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/20">

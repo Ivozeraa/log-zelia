@@ -13,7 +13,7 @@ const TONS = {
 
 export function Badge({ tone = "slate", children, title, className = "" }) {
   return (
-    <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${TONS[tone] || TONS.slate} ${className}`}>
+    <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-semibold ${TONS[tone] || TONS.slate} ${className}`}>
       {children}
     </span>
   );
@@ -131,7 +131,7 @@ export function Tabs({ tabs, value, onChange }) {
         >
           {t.icon && <t.icon />} {t.label}
           {t.count !== undefined && (
-            <span className={`rounded-full px-2 text-[11px] ${value === t.value ? "bg-white/20" : "bg-slate-100 dark:bg-slate-800"}`}>{t.count}</span>
+            <span className={`rounded-full px-2 text-[0.6875rem] ${value === t.value ? "bg-white/20" : "bg-slate-100 dark:bg-slate-800"}`}>{t.count}</span>
           )}
         </button>
       ))}
