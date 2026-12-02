@@ -30,8 +30,10 @@ function MaisAcoes({ itens }) {
   useEffect(() => {
     if (!aberto) return undefined;
     const fechar = (e) => { if (!ref.current?.contains(e.target)) setAberto(false); };
+    const tecla = (e) => { if (e.key === "Escape") setAberto(false); };
     document.addEventListener("mousedown", fechar);
-    return () => document.removeEventListener("mousedown", fechar);
+    document.addEventListener("keydown", tecla);
+    return () => { document.removeEventListener("mousedown", fechar); document.removeEventListener("keydown", tecla); };
   }, [aberto]);
   return (
     <div className="relative" ref={ref}>
@@ -39,14 +41,25 @@ function MaisAcoes({ itens }) {
         Mais ações <FaChevronDown className="text-xs" />
       </Button>
       {aberto && (
-        <div role="menu" className="absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-          {itens.map(({ rotulo, descricao, icone: Icone, perigo, onClick }) => (
-            <button key={rotulo} type="button" role="menuitem" onClick={() => { setAberto(false); onClick(); }} className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800 ${perigo ? "text-red-700 dark:text-red-400" : "text-slate-800 dark:text-slate-100"}`}>
-              <Icone className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span><span className="block text-sm font-semibold">{rotulo}</span><span className="block text-xs text-slate-500 dark:text-slate-400">{descricao}</span></span>
-            </button>
-          ))}
-        </div>
+        <>
+          {/* No celular o menu vira um painel no rodapé da tela; no computador, um menu sob o botão. */}
+          <div className="fixed inset-0 z-40 bg-black/40 sm:hidden" aria-hidden="true" onClick={() => setAberto(false)} />
+          <div
+            role="menu"
+            aria-label="Mais ações"
+            className="fixed inset-x-3 bottom-3 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:z-30 sm:mt-2 sm:w-72 sm:p-1 sm:shadow-lg"
+            style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+          >
+            <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 sm:hidden">Mais ações</p>
+            {itens.map(({ rotulo, descricao, icone: Icone, perigo, onClick }) => (
+              <button key={rotulo} type="button" role="menuitem" onClick={() => { setAberto(false); onClick(); }} className={`flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-slate-50 sm:py-2.5 dark:hover:bg-slate-800 ${perigo ? "text-red-700 dark:text-red-400" : "text-slate-800 dark:text-slate-100"}`}>
+                <Icone className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0"><span className="block text-sm font-semibold">{rotulo}</span><span className="block text-xs text-slate-500 dark:text-slate-400">{descricao}</span></span>
+              </button>
+            ))}
+            <button type="button" onClick={() => setAberto(false)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200 sm:hidden">Cancelar</button>
+          </div>
+        </>
       )}
     </div>
   );
