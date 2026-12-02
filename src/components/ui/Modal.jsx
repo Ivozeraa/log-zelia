@@ -31,6 +31,14 @@ export const Modal = ({ isOpen, onClose, children, title }) => {
     return () => { clearTimeout(entrada); liberarRolagem(); };
   }, [isOpen]);
 
+  // Esc fecha a janela (atalho comum de teclado).
+  useEffect(() => {
+    if (!isOpen || !onClose) return undefined;
+    const aoTeclar = (evento) => { if (evento.key === "Escape") onClose(); };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [isOpen, onClose]);
+
   if (!show) return null;
 
   return createPortal(
@@ -48,6 +56,9 @@ export const Modal = ({ isOpen, onClose, children, title }) => {
         }}
       >
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title || undefined}
           onClick={(event) => event.stopPropagation()}
           className={`my-auto flex w-[calc(100vw-1rem)] min-w-0 max-w-[56rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-950 sm:w-full transform transition-all duration-200 ${animate ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-4"}`}
           style={{

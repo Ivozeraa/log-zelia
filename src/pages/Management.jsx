@@ -1,834 +1,255 @@
-import { useEffect, useMemo, useState, useEffectEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { FaFilePdf, FaUsers } from "react-icons/fa";
+import { useEffect, useMemo, useState } from "react";
+import { FaEdit, FaFilePdf, FaPlus, FaTrash } from "react-icons/fa";
 
-import { supabase } from "../utils/supabase";
 import { useAuth } from "../hooks/useAuth";
 import { notify } from "../utils/notify";
 import { Button } from "../components/ui/Button";
 import { CustomSelect } from "../components/ui/CustomSelect";
-import { Modal } from "../components/ui/Modal";
-
-import { PageTitle } from "../components/ui/PageTitle";
-import { FormInput } from "../components/ui/FormInput";
-import { Card } from "../components/ui/Card";
-import { Table } from "../components/ui/Table";
 import { Pagination } from "../components/ui/Pagination";
+import { CabecalhoGestao, CampoBusca, ChipFiltro, Selo, Vazio } from "../components/gestao/ui";
+import { BOTAO_CONTORNO, BOTAO_EXCLUIR, textoBusca } from "../components/gestao/regras";
+import { PAPEIS, PAPEL_PROFESSOR, ehAdminGeral, papel, podeGerenciar } from "../components/gestao/papeis";
+import { UsuarioModal } from "../components/gestao/equipe/UsuarioModal";
+import { ConfirmarExclusaoModal } from "../components/gestao/ConfirmarExclusaoModal";
+import { atualizarUsuario, carregarEquipe, criarUsuario, escolaDoEscopo, excluirUsuario } from "../services/gestaoService";
 
-const ROLES = [
-  { id: 1, label: "Super Admin" },
-  { id: 2, label: "Diretor" },
-  { id: 3, label: "Coordenador" },
-  { id: 4, label: "Professor" },
-  { id: 5, label: "Secretaria" },
-];
+const POR_PAGINA = 12;
+const dataCurta = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "—");
 
+/** Aba "Equipe" da Gestão: usuários do sistema e suas funções. */
 export const Management = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const admin = ehAdminGeral(user);
 
-  const isDiretor = [1, 2, 3].includes(Number(user?.role_id));
+  const [usuarios, setUsuarios] = useState([]);
+  const [escolas, setEscolas] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
 
-  const [users, setUsers] = useState([]);
-  const [schools, setSchools] = useState([]);
+  const [busca, setBusca] = useState("");
+  const [filtroPapel, setFiltroPapel] = useState("");
+  const [filtroEscola, setFiltroEscola] = useState("");
+  const [pagina, setPagina] = useState(1);
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  // { tipo: "novo" | "editar" | "excluir", usuario? }
+  const [janela, setJanela] = useState(null);
+  const [salvando, setSalvando] = useState(false);
 
-  const [search, setSearch] = useState("");
-  const [filterRole, setFilterRole] = useState("");
-  const [filterSchool, setFilterSchool] = useState("");
-
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deleteConfirmSenha, setDeleteConfirmSenha] = useState("");
-  const [selectedUser, setSelectedUser] = useState(null);
-
-  const [addForm, setAddForm] = useState({
-    nome: "",
-    email: "",
-    password: "",
-    role_id: "",
-    escola_id: "",
-    pdt: false,
-  });
-
-  const [editForm, setEditForm] = useState(null);
-
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const itemsPerPage = 10;
-
-  const carregarAoAbrir = useEffectEvent(() => { void loadData(); });
   useEffect(() => {
-    if (isDiretor) carregarAoAbrir();
-  }, [isDiretor]);
+    let ativo = true;
+    carregarEquipe({ escolaId: escolaDoEscopo(user) })
+      .then((dados) => { if (ativo) { setUsuarios(dados.usuarios); setEscolas(dados.escolas); } })
+      .catch((e) => { console.error(e); if (ativo) setErro("Não foi possível carregar a equipe. Recarregue a página."); })
+      .finally(() => { if (ativo) setCarregando(false); });
+    return () => { ativo = false; };
+  }, [user]);
 
-  async function loadData() {
-    try {
-      setLoading(true);
-      setError("");
+  const nomeEscola = useMemo(() => {
+    const mapa = new Map(escolas.map((e) => [e.id, e.nome]));
+    return (id) => mapa.get(id) || "Acesso global";
+  }, [escolas]);
+  const variasEscolas = escolas.length > 1;
 
-      let usersQuery = supabase
-        .from("usuarios")
-        .select("id, nome, email, role_id, escola_id, pdt, created_at")
-        .order("nome", { ascending: true });
+  // Filtros rápidos por função, com contagem (Super Admin só aparece para quem é).
+  const chips = useMemo(() => {
+    const doEscopo = filtroEscola ? usuarios.filter((u) => u.escola_id === filtroEscola) : usuarios;
+    const conta = (teste) => doEscopo.filter(teste).length;
+    return [
+      { chave: "", rotulo: "Todos", total: doEscopo.length },
+      ...PAPEIS.filter((p) => p.id !== 1 || admin).map((p) => ({ chave: String(p.id), rotulo: p.plural, total: conta((u) => Number(u.role_id) === p.id) })),
+      { chave: "pdt", rotulo: "PDT", total: conta((u) => u.pdt) },
+    ];
+  }, [usuarios, filtroEscola, admin]);
 
-      if (user.role_id !== 1 && user.escola_id) {
-        usersQuery = usersQuery.eq("escola_id", user.escola_id);
-      }
-
-      const schoolsQuery = supabase
-        .from("escolas")
-        .select("id, nome, cidade, ativo")
-        .order("nome", { ascending: true });
-
-      if (user.role_id !== 1 && user.escola_id) {
-        schoolsQuery.eq("id", user.escola_id);
-      }
-
-      const [usersResult, schoolsResult] = await Promise.all([
-        usersQuery,
-        schoolsQuery,
-      ]);
-
-      setUsers(usersResult.data || []);
-      setSchools(schoolsResult.data || []);
-    } catch (err) {
-      console.error(err);
-      setError("Erro ao carregar dados.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      const matchesSearch = search
-        ? u.nome?.toLowerCase().includes(search.toLowerCase()) ||
-        u.email?.toLowerCase().includes(search.toLowerCase())
-        : true;
-
-      const matchesRole = filterRole
-        ? Number(u.role_id) === Number(filterRole)
-        : true;
-
-      const matchesSchool = filterSchool ? u.escola_id === filterSchool : true;
-
-      return matchesSearch && matchesRole && matchesSchool;
+  const filtrados = useMemo(() => {
+    const termo = textoBusca(busca);
+    return usuarios.filter((u) => {
+      if (filtroEscola && u.escola_id !== filtroEscola) return false;
+      if (filtroPapel === "pdt" && !u.pdt) return false;
+      if (filtroPapel && filtroPapel !== "pdt" && Number(u.role_id) !== Number(filtroPapel)) return false;
+      return !termo || textoBusca(u.nome).includes(termo) || textoBusca(u.email).includes(termo);
     });
-  }, [users, search, filterRole, filterSchool]);
+  }, [usuarios, busca, filtroPapel, filtroEscola]);
 
-  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const visiveis = filtrados.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
+  const filtrando = Boolean(busca || filtroPapel || filtroEscola);
+  const mudarFiltro = (setter) => (valor) => { setter(valor); setPagina(1); };
+  const limparFiltros = () => { setBusca(""); setFiltroPapel(""); setFiltroEscola(""); setPagina(1); };
 
-  const paginatedUsers = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-
-    return filteredUsers.slice(start, start + itemsPerPage);
-  }, [filteredUsers, currentPage]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, filterRole, filterSchool]);
-
-  const getRoleLabel = (roleId) => {
-    return ROLES.find((r) => r.id === Number(roleId))?.label || "—";
+  const salvarUsuario = async (dados) => {
+    setSalvando(true);
+    try {
+      if (janela.tipo === "novo") {
+        const criado = await criarUsuario(dados);
+        setUsuarios((lista) => [...lista, criado].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+        notify.success(`${criado.nome} foi adicionado(a) à equipe.`);
+      } else {
+        const alterado = await atualizarUsuario(janela.usuario.id, dados);
+        setUsuarios((lista) => lista.map((u) => (u.id === janela.usuario.id ? { ...u, ...alterado } : u)));
+        notify.success("Dados do usuário atualizados.");
+      }
+      setJanela(null);
+    } catch (e) {
+      console.error(e);
+      notify.error(e.message || "Não foi possível salvar o usuário.");
+    } finally {
+      setSalvando(false);
+    }
   };
 
-  const getSchoolName = (schoolId) => {
-    return schools.find((s) => s.id === schoolId)?.nome || "—";
+  const confirmarExclusao = async (senha) => {
+    const alvo = janela.usuario;
+    setSalvando(true);
+    try {
+      await excluirUsuario(alvo.id, { email: user.email, senha });
+      setUsuarios((lista) => lista.filter((u) => u.id !== alvo.id));
+      notify.success(`${alvo.nome} foi removido(a) da equipe.`);
+      setJanela(null);
+    } catch (e) {
+      console.error(e);
+      notify.error(e.message || "Não foi possível excluir o usuário.");
+    } finally {
+      setSalvando(false);
+    }
   };
 
-  const canManageUser = (targetUser) => {
-    if (!targetUser || targetUser.id === user?.id) return false;
-    if (user?.role_id === 1) return true;
-
-    return (
-      targetUser.escola_id === user?.escola_id &&
-      Number(targetUser.role_id) > Number(user?.role_id)
-    );
-  };
-
-  const roleOptions = ROLES.filter(
-    (role) => user?.role_id === 1 || role.id > Number(user?.role_id),
-  ).map((role) => ({ value: role.id, label: role.label }));
-
-  const schoolOptions = schools
-    .map((school) => ({ value: school.id, label: school.nome }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-
-  async function handleAddUser() {
-    const { nome, email, password, role_id, escola_id, pdt } = addForm;
-
-    if (!nome || !email || !password || !role_id) {
-      notify.error("Preencha todos os campos obrigatórios.");
-      return;
-    }
-
-    if (
-      user.role_id !== 1 &&
-      (Number(role_id) <= Number(user.role_id) || !user.escola_id)
-    ) {
-      notify.error("Você não pode criar um usuário com esse nível de acesso.");
-      return;
-    }
-
-    try {
-      setAdding(true);
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session) {
-        notify.error("Usuário não autenticado.");
-        return;
-      }
-
-      const response = await fetch(
-        "https://dwhpidekvgsxjqhiqetd.functions.supabase.co/create-user",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({
-            nome,
-            email,
-            password,
-            role_id: Number(role_id),
-            escola_id: user.role_id === 1 ? escola_id || null : user.escola_id,
-            pdt,
-          }),
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        notify.error(data.error || "Erro ao criar usuário.");
-        return;
-      }
-
-      notify.success("Usuário criado com sucesso.");
-
-      setUsers((prev) => [
-        ...prev,
-        {
-          id: data.user.id,
-          nome,
-          email,
-          role_id: Number(role_id),
-          escola_id: user.role_id === 1 ? escola_id || null : user.escola_id,
-          pdt,
-          created_at: new Date().toISOString(),
-        },
-      ]);
-
-      setAddForm({
-        nome: "",
-        email: "",
-        password: "",
-        role_id: "",
-        escola_id: "",
-        pdt: false,
-      });
-
-      setAddModalOpen(false);
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro inesperado.");
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  async function handleEditUser() {
-    if (!editForm) return;
-
-    const originalUser = users.find((u) => u.id === editForm.id);
-    if (!canManageUser(originalUser)) {
-      notify.error("Você não pode editar este usuário.");
-      return;
-    }
-
-    if (
-      user.role_id !== 1 &&
-      (Number(editForm.role_id) <= Number(user.role_id) ||
-        editForm.escola_id !== user.escola_id)
-    ) {
-      notify.error("Você não pode conceder esse nível de acesso.");
-      return;
-    }
-
-    try {
-      setEditing(true);
-
-      const { error } = await supabase
-        .from("usuarios")
-        .update({
-          nome: editForm.nome,
-          email: editForm.email,
-          role_id: Number(editForm.role_id),
-          escola_id: user.role_id === 1 ? editForm.escola_id || null : user.escola_id,
-          pdt: editForm.pdt,
-        })
-        .eq("id", editForm.id);
-
-      if (error) {
-        notify.error("Erro ao atualizar usuário.");
-        return;
-      }
-
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === editForm.id
-            ? {
-              ...u,
-              ...editForm,
-              role_id: Number(editForm.role_id),
-            }
-            : u,
-        ),
-      );
-
-      notify.success("Usuário atualizado.");
-
-      setEditModalOpen(false);
-      setEditForm(null);
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro inesperado.");
-    } finally {
-      setEditing(false);
-    }
-  }
-
-  async function handleDeleteUser() {
-    if (!selectedUser) return;
-
-    if (!canManageUser(selectedUser)) {
-      notify.error("Você não pode excluir este usuário.");
-      return;
-    }
-
-    if (!deleteConfirmSenha) {
-      notify.error("Digite sua senha para confirmar.");
-      return;
-    }
-
-    try {
-      setDeleting(true);
-
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: deleteConfirmSenha,
-      });
-
-      if (authError) {
-        notify.error("Senha incorreta.");
-        return;
-      }
-
-      const { error } = await supabase
-        .from("usuarios")
-        .delete()
-        .eq("id", selectedUser.id);
-
-      if (error) {
-        notify.error("Erro ao excluir usuário.");
-        return;
-      }
-
-      setUsers((prev) => prev.filter((u) => u.id !== selectedUser.id));
-
-      notify.success("Usuário excluído.");
-
-      setDeleteModalOpen(false);
-      setSelectedUser(null);
-      setDeleteConfirmSenha("");
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro inesperado.");
-    } finally {
-      setDeleting(false);
-    }
-  }
-
-  async function handleExportPDF() {
+  const exportarPdf = async () => {
     try {
       const { gerarPdfUsuarios } = await import("../utils/pdfUsuarios");
-      await gerarPdfUsuarios(
-        filteredUsers.map((u) => [
-          u.nome || "—",
-          u.email || "—",
-          getRoleLabel(u.role_id) || "—",
-          getSchoolName(u.escola_id) || "—",
-          u.pdt ? "Sim" : "Não",
-          u.created_at ? new Date(u.created_at).toLocaleDateString("pt-BR") : "—",
-        ]),
-      );
-
-      notify.success("PDF exportado.");
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro ao exportar PDF.");
+      await gerarPdfUsuarios(filtrados.map((u) => [
+        u.nome || "—", u.email || "—", papel(u.role_id).rotulo, nomeEscola(u.escola_id), u.pdt ? "Sim" : "Não", dataCurta(u.created_at),
+      ]));
+    } catch (e) {
+      console.error(e);
+      notify.error("Não foi possível gerar o PDF.");
     }
-  }
-
-  const columns = [
-    {
-      key: "nome",
-      title: "Nome",
-      render: (u) => (
-        <span className="font-medium text-slate-900 dark:text-white">
-          {u.nome}
-        </span>
-      ),
-    },
-
-    {
-      key: "email",
-      title: "E-mail",
-    },
-
-    {
-      key: "role",
-      title: "Função",
-      render: (u) => (
-        <span className="inline-flex rounded-full bg-blue-100 dark:bg-blue-900 px-2 py-1 text-xs font-semibold text-blue-700 dark:text-blue-200">
-          {getRoleLabel(u.role_id)}
-        </span>
-      ),
-    },
-
-    {
-      key: "school",
-      title: "Escola",
-      render: (u) => getSchoolName(u.escola_id),
-    },
-
-    {
-      key: "pdt",
-      title: "PDT",
-      render: (u) =>
-        u.pdt ? (
-          <span className="inline-flex rounded-full bg-green-100 dark:bg-green-900 px-2 py-1 text-xs font-semibold text-green-700 dark:text-green-200">
-            Sim
-          </span>
-        ) : (
-          "—"
-        ),
-    },
-
-    {
-      key: "created_at",
-      title: "Criado em",
-      render: (u) =>
-        u.created_at ? new Date(u.created_at).toLocaleDateString("pt-BR") : "—",
-    },
-
-    {
-      key: "actions",
-      title: "Ações",
-
-      render: (u) => (
-        <div className="flex items-center gap-2">
-          {canManageUser(u) && (
-            <>
-              <Button
-                size="xs"
-                variant="outline"
-                className="border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                onClick={() => {
-                  setEditForm({
-                    ...u,
-                    role_id: String(u.role_id),
-                  });
-                  setEditModalOpen(true);
-                }}
-              >
-                Editar
-              </Button>
-
-              <Button
-                size="xs"
-                variant="destructive"
-                onClick={() => {
-                  setSelectedUser(u);
-                  setDeleteConfirmSenha("");
-                  setDeleteModalOpen(true);
-                }}
-              >
-                Excluir
-              </Button>
-            </>
-          )}
-        </div>
-      ),
-    },
-  ];
-
-  if (!isDiretor) {
-    return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
-        <div className="text-4xl">🔒</div>
-
-        <p className="text-lg font-medium text-slate-600 dark:text-slate-400">
-          Você não tem permissão para acessar esta página.
-        </p>
-      </div>
-    );
-  }
+  };
 
   return (
-    <div className="flex w-full flex-col gap-8 text-slate-900 dark:text-white">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <PageTitle
-          title="Gerenciamento"
-          subtitle="Gerencie usuários e permissões."
-        />
+    <div className="flex w-full flex-col gap-6 text-slate-900 dark:text-white">
+      <CabecalhoGestao
+        subtitulo="Quem acessa o sistema e o que cada pessoa pode fazer."
+        acoes={(
+          <>
+            <Button variant="secondary" className={BOTAO_CONTORNO} onClick={exportarPdf} disabled={!filtrados.length}>
+              <FaFilePdf /> Exportar PDF{filtrando ? " (filtrados)" : ""}
+            </Button>
+            <Button onClick={() => setJanela({ tipo: "novo" })}><FaPlus /> Novo usuário</Button>
+          </>
+        )}
+      />
 
-        <div className="flex flex-wrap gap-3">
-          <Button
-            variant="outline"
-            className="flex items-center gap-2"
-            onClick={() => navigate("/gestao/alunos")}
-          >
-            <FaUsers size={16} />
-            Gerenciar alunos
-          </Button>
-
-          <Button className="flex items-center gap-2" onClick={handleExportPDF}>
-            <FaFilePdf size={16} />
-            Exportar PDF
-          </Button>
-
-          <Button
-            onClick={() => {
-              setAddForm((form) => ({
-                ...form,
-                escola_id: user.role_id === 1 ? "" : user.escola_id || "",
-              }));
-              setAddModalOpen(true);
-            }}
-          >
-            + Novo usuário
-          </Button>
+      <section className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:p-5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="md:flex-1"><CampoBusca valor={busca} onChange={mudarFiltro(setBusca)} placeholder="Buscar por nome ou e-mail" /></div>
+          {variasEscolas && (
+            <div className="md:w-72">
+              <CustomSelect value={filtroEscola} onChange={mudarFiltro(setFiltroEscola)} placeholder="Todas as escolas" options={[{ value: "", label: "Todas as escolas" }, ...escolas.map((e) => ({ value: e.id, label: e.nome }))]} />
+            </div>
+          )}
         </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="Usuários" content={users.length} />
-        <Card title="Professores" content={users.filter((u) => Number(u.role_id) === 4).length} />
-        <Card title="Professores PDT" content={users.filter((u) => u.pdt).length} />
-        <Card title="Exibidos" content={filteredUsers.length} />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="flex flex-col gap-1">
-          <FormInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            label="Buscar usuário"
-            placeholder="Nome ou e-mail"
-            className="h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-0"
-          />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por função">
+          {chips.map((chip) => (
+            <ChipFiltro key={chip.chave || "todos"} ativo={filtroPapel === chip.chave} rotulo={chip.rotulo} total={chip.total} onClick={() => mudarFiltro(setFiltroPapel)(filtroPapel === chip.chave ? "" : chip.chave)} />
+          ))}
         </div>
-        <CustomSelect
-          label="Filtrar função"
-          value={filterRole}
-          onChange={setFilterRole}
-          placeholder="Todas as funções"
-          options={[
-            { value: "", label: "Todas as funções" },
-            ...ROLES.map((r) => ({ value: r.id, label: r.label })),
-          ]}
-          className="flex flex-col gap-1"
-        />
-        <CustomSelect
-          label="Filtrar escola"
-          value={filterSchool}
-          onChange={setFilterSchool}
-          placeholder="Todas as escolas"
-          options={[
-            { value: "", label: "Todas as escolas" },
-            ...schools.map((s) => ({ value: s.id, label: s.nome })).sort((a, b) => a.label.localeCompare(b.label)),
-          ]}
-          className="flex flex-col gap-1"
-        />
-      </div>
+      </section>
 
-      {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-          {error}
+      {erro && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{erro}</div>}
+
+      {carregando ? (
+        <div className="rounded-3xl border border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-slate-800">Carregando equipe...</div>
+      ) : !filtrados.length ? (
+        <Vazio
+          titulo={filtrando ? "Ninguém encontrado com esses filtros" : "Nenhum usuário cadastrado"}
+          texto={filtrando ? "Confira a busca ou limpe os filtros para ver todos." : "Cadastre diretores, coordenadores, professores e secretaria para darem acesso ao sistema."}
+          acao={filtrando ? <Button variant="secondary" onClick={limparFiltros}>Limpar filtros</Button> : <Button onClick={() => setJanela({ tipo: "novo" })}><FaPlus /> Novo usuário</Button>}
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+          <table className="min-w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Pessoa</th>
+                <th className="px-4 py-3 font-semibold">Função</th>
+                {variasEscolas && <th className="px-4 py-3 font-semibold">Escola</th>}
+                <th className="hidden px-4 py-3 font-semibold md:table-cell">Desde</th>
+                <th className="px-4 py-3 text-right font-semibold">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {visiveis.map((u) => {
+                const p = papel(u.role_id);
+                const gerenciavel = podeGerenciar(user, u);
+                return (
+                  <tr key={u.id} className="transition hover:bg-slate-50 dark:hover:bg-slate-900/60">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900 dark:text-white">{u.nome}{u.id === user?.id && <span className="ml-2 text-xs font-normal text-slate-400">(você)</span>}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        <Selo tom={p.tom}>{p.rotulo}</Selo>
+                        {u.pdt && Number(u.role_id) === PAPEL_PROFESSOR && <Selo tom="verde">PDT</Selo>}
+                      </div>
+                    </td>
+                    {variasEscolas && <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{nomeEscola(u.escola_id)}</td>}
+                    <td className="hidden px-4 py-3 text-slate-500 md:table-cell">{dataCurta(u.created_at)}</td>
+                    <td className="px-4 py-3">
+                      {gerenciavel ? (
+                        <div className="flex justify-end gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => setJanela({ tipo: "editar", usuario: u })} aria-label={`Editar ${u.nome}`}><FaEdit /> Editar</Button>
+                          <Button size="icon-sm" variant="ghost" className={BOTAO_EXCLUIR} onClick={() => setJanela({ tipo: "excluir", usuario: u })} aria-label={`Excluir ${u.nome}`} title="Excluir"><FaTrash /></Button>
+                        </div>
+                      ) : (
+                        <p className="text-right text-xs text-slate-400" title="Você só pode alterar pessoas da sua escola com função abaixo da sua.">—</p>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
-      <Table columns={columns} data={paginatedUsers} loading={loading} />
-
-      <Pagination
-        currentPage={currentPage}
-        totalPages={totalPages}
-        onPageChange={setCurrentPage}
-      />
-
-      <Modal
-        isOpen={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
-        title="Adicionar usuário"
-      >
-        <div className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <FormInput
-                label="Nome *"
-                value={addForm.nome}
-                onChange={(e) =>
-                  setAddForm((f) => ({ ...f, nome: e.target.value }))
-                }
-                placeholder="Nome completo"
-                className="h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-0"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <FormInput
-                type="email"
-                label="E-mail *"
-                value={addForm.email}
-                onChange={(e) =>
-                  setAddForm((f) => ({ ...f, email: e.target.value }))
-                }
-                placeholder="email@exemplo.com"
-                className="h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-0"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <FormInput
-                type="password"
-                label="Senha *"
-                value={addForm.password}
-                onChange={(e) =>
-                  setAddForm((f) => ({ ...f, password: e.target.value }))
-                }
-                placeholder="Senha inicial"
-                className="h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-0"
-              />
-            </div>
-            <CustomSelect
-              label="Função *"
-              value={addForm.role_id}
-              onChange={(value) =>
-                setAddForm((f) => ({ ...f, role_id: value }))
-              }
-              placeholder="Selecione..."
-              options={[
-                { value: "", label: "Selecione..." },
-                ...roleOptions,
-              ]}
-              className="flex flex-col gap-1"
-            />
-            <CustomSelect
-              label="Escola"
-              value={addForm.escola_id}
-              onChange={(value) =>
-                setAddForm((f) => ({ ...f, escola_id: value }))
-              }
-              placeholder="Nenhuma / Global"
-              options={[
-                { value: "", label: "Nenhuma / Global" },
-                ...schools.map((s) => ({ value: s.id, label: s.nome })).sort((a, b) => a.label.localeCompare(b.label)),
-              ]}
-              className="flex flex-col gap-1 sm:col-span-2"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <FormInput
-              type="checkbox"
-              checked={addForm.pdt}
-              onChange={(e) =>
-                setAddForm((prev) => ({
-                  ...prev,
-                  pdt: e.target.checked,
-                }))
-              }
-              className="h-4 w-4 accent-green-700"
-            />
-
-            <span className="text-sm text-slate-700 dark:text-slate-300">
-              Professor PDT
-            </span>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setAddModalOpen(false)}>
-              Cancelar
-            </Button>
-
-            <Button onClick={handleAddUser} disabled={adding}>
-              {adding ? "Criando..." : "Criar usuário"}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
-        isOpen={editModalOpen}
-        onClose={() => {
-          setEditModalOpen(false);
-          setEditForm(null);
-        }}
-        title="Editar usuário"
-      >
-        {editForm && (
-          <div className="flex flex-col gap-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <FormInput
-                  label="Nome *"
-                  value={editForm.nome || ""}
-                  onChange={(e) =>
-                    setEditForm((f) => ({ ...f, nome: e.target.value }))
-                  }
-                  className="h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-0"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <FormInput
-                  type="email"
-                  label="E-mail *"
-                  value={editForm.email || ""}
-                  onChange={(e) =>
-                    setEditForm((f) => ({ ...f, email: e.target.value }))
-                  }
-                  className="h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-0"
-                />
-              </div>
-              <CustomSelect
-                label="Função *"
-                value={editForm.role_id || ""}
-                onChange={(value) =>
-                  setEditForm((f) => ({ ...f, role_id: value }))
-                }
-                placeholder="Selecione..."
-                options={ROLES.map((r) => ({
-                  value: r.id,
-                  label: r.label,
-                }))}
-                className="flex flex-col gap-1"
-              />
-              <CustomSelect
-                label="Escola"
-                value={editForm.escola_id || ""}
-                onChange={(value) =>
-                  setEditForm((f) => ({ ...f, escola_id: value }))
-                }
-                placeholder="Nenhuma / Global"
-                options={[
-                  ...(user.role_id === 1
-                    ? [{ value: "", label: "Nenhuma / Global" }, ...schoolOptions]
-                    : schoolOptions),
-                ]}
-                disabled={user.role_id !== 1}
-                className="flex flex-col gap-1"
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <FormInput
-                type="checkbox"
-                checked={editForm.pdt}
-                onChange={(e) =>
-                  setEditForm((prev) => ({
-                    ...prev,
-                    pdt: e.target.checked,
-                  }))
-                }
-                className="h-4 w-4 accent-green-700"
-              />
-
-              <span className="text-sm text-slate-700 dark:text-slate-300">
-                Professor PDT
-              </span>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditModalOpen(false);
-
-                  setEditForm(null);
-                }}
-              >
-                Cancelar
-              </Button>
-
-              <Button onClick={handleEditUser} disabled={editing}>
-                {editing ? "Salvando..." : "Salvar"}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Delete User Modal */}
-      <Modal
-        isOpen={deleteModalOpen}
-        onClose={() => {
-          setDeleteModalOpen(false);
-          setSelectedUser(null);
-          setDeleteConfirmSenha("");
-        }}
-        title="Excluir usuário"
-      >
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-slate-600">
-            Tem certeza que deseja excluir o usuário{" "}
-            <strong>{selectedUser?.nome}</strong>? Essa ação não pode ser
-            desfeita.
+      {!carregando && filtrados.length > 0 && (
+        <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {filtrados.length === usuarios.length ? `${usuarios.length} pessoa(s) na equipe` : `${filtrados.length} de ${usuarios.length} pessoa(s)`}
           </p>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium">
-              Confirme com sua senha
-            </label>
-            <FormInput
-              type="password"
-              value={deleteConfirmSenha}
-              onChange={(e) => setDeleteConfirmSenha(e.target.value)}
-              className="h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-900 outline-none transition focus:border-slate-400 focus:ring-0"
-              placeholder="Sua senha"
-            />
-          </div>
-          <div className="flex justify-end gap-2 mt-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setDeleteModalOpen(false);
-                setSelectedUser(null);
-                setDeleteConfirmSenha("");
-              }}
-            >
-              Cancelar
-            </Button>
-
-            <Button
-              variant="destructive"
-              onClick={handleDeleteUser}
-              disabled={deleting}
-            >
-              {deleting ? "Excluindo..." : "Excluir"}
-            </Button>
-          </div>
+          <Pagination currentPage={paginaAtual} totalPages={totalPaginas} onPageChange={setPagina} />
         </div>
-      </Modal>
+      )}
+
+      {(janela?.tipo === "novo" || janela?.tipo === "editar") && (
+        <UsuarioModal
+          key={janela.usuario?.id || "novo"}
+          aberto
+          usuarioLogado={user}
+          inicial={janela.usuario}
+          escolas={escolas}
+          salvando={salvando}
+          onFechar={() => setJanela(null)}
+          onSalvar={salvarUsuario}
+        />
+      )}
+
+      {janela?.tipo === "excluir" && (
+        <ConfirmarExclusaoModal
+          aberto
+          modo="senha"
+          titulo="Excluir usuário"
+          rotuloBotao="Excluir usuário"
+          excluindo={salvando}
+          onFechar={() => setJanela(null)}
+          onConfirmar={confirmarExclusao}
+        >
+          <p><strong>{janela.usuario.nome}</strong> perderá o acesso ao sistema.</p>
+        </ConfirmarExclusaoModal>
+      )}
     </div>
   );
 };

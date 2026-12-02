@@ -1,878 +1,322 @@
-import { useEffect, useMemo, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "../utils/supabase";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FaChevronDown, FaEdit, FaExchangeAlt, FaFileAlt, FaFileUpload, FaPlus, FaTrash, FaUsersSlash } from "react-icons/fa";
+
 import { useAuth } from "../hooks/useAuth";
 import { notify } from "../utils/notify";
-import { PageTitle } from "../components/ui/PageTitle";
-import { FormInput } from "../components/ui/FormInput";
-import { CustomSelect } from "../components/ui/CustomSelect";
 import { Button } from "../components/ui/Button";
+import { CustomSelect } from "../components/ui/CustomSelect";
 import { Modal } from "../components/ui/Modal";
 import { Pagination } from "../components/ui/Pagination";
-
 import logoImg from "../assets/images/logoEEEP.png";
-import { CSV_HEADERS, parseCsv, downloadCsv, copyToClipboard } from "../utils/alunosArquivos";
-import { montarLinhasRelatorio, montarCsvRelatorio, gerarPdfFichas } from "../utils/relatorioAlunos";
+import { downloadCsv } from "../utils/alunosArquivos";
+import { CabecalhoGestao, CampoBusca, ChipFiltro, Selo, Vazio } from "../components/gestao/ui";
+import { BOTAO_CONTORNO, BOTAO_EXCLUIR, SITUACOES, textoBusca } from "../components/gestao/regras";
+import { AlunoModal } from "../components/gestao/alunos/AlunoModal";
+import { ImportarAlunosModal } from "../components/gestao/alunos/ImportarAlunosModal";
+import { ExcluirTurmaModal, TransferirTurmaModal } from "../components/gestao/alunos/AcoesTurmaModal";
+import { ConfirmarExclusaoModal } from "../components/gestao/ConfirmarExclusaoModal";
+import {
+  carregarAlunos, escolaDoEscopo, excluirAluno, excluirAlunosDaTurma, importarAlunos, ocorrenciasDosAlunos, salvarAluno, transferirTurma,
+} from "../services/gestaoService";
+
+const POR_PAGINA = 15;
+const situacao = (valor) => SITUACOES.find((s) => s.value === (valor || "normal")) || SITUACOES[0];
+const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR");
+
+/** Menu "Mais ações" com as operações de turma inteira (menos usadas e mais arriscadas). */
+function MaisAcoes({ itens }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const fechar = (e) => { if (!ref.current?.contains(e.target)) setAberto(false); };
+    document.addEventListener("mousedown", fechar);
+    return () => document.removeEventListener("mousedown", fechar);
+  }, [aberto]);
+  return (
+    <div className="relative" ref={ref}>
+      <Button variant="secondary" className={BOTAO_CONTORNO} onClick={() => setAberto((v) => !v)} aria-expanded={aberto} aria-haspopup="menu">
+        Mais ações <FaChevronDown className="text-xs" />
+      </Button>
+      {aberto && (
+        <div role="menu" className="absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          {itens.map(({ rotulo, descricao, icone: Icone, perigo, onClick }) => (
+            <button key={rotulo} type="button" role="menuitem" onClick={() => { setAberto(false); onClick(); }} className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800 ${perigo ? "text-red-700 dark:text-red-400" : "text-slate-800 dark:text-slate-100"}`}>
+              <Icone className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span><span className="block text-sm font-semibold">{rotulo}</span><span className="block text-xs text-slate-500 dark:text-slate-400">{descricao}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Aba "Alunos" da Gestão: cadastro, turmas, importação e fichas. */
 export const StudentManagement = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-
   const [alunos, setAlunos] = useState([]);
   const [turmas, setTurmas] = useState([]);
   const [escolas, setEscolas] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [bulkLoading, setBulkLoading] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [confirmDeleteText, setConfirmDeleteText] = useState("");
-  const [fileErrors, setFileErrors] = useState([]);
-  const [fileName, setFileName] = useState("");
+  const [carregando, setCarregando] = useState(true);
 
-  const [selectedEscola, setSelectedEscola] = useState("");
-  const [selectedTurma, setSelectedTurma] = useState("");
-  const [search, setSearch] = useState("");
-  const [selectedAlunoIds, setSelectedAlunoIds] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
-  const [sourceTurma, setSourceTurma] = useState("");
-  const [targetTurma, setTargetTurma] = useState("");
-  const [reportFormat, setReportFormat] = useState("pdf");
-  const [reportLoading, setReportLoading] = useState(false);
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editForm, setEditForm] = useState(null);
-  const [editingAluno, setEditingAluno] = useState(null);
-  const [deleteAlunoModalOpen, setDeleteAlunoModalOpen] = useState(false);
-  const [alunoToDelete, setAlunoToDelete] = useState(null);
-  const [deleteAlunoConfirmText, setDeleteAlunoConfirmText] = useState("");
-  const [, setEditEscolaOpen] = useState(false);
-  const [, setEditTurmaOpen] = useState(false);
-  const [, setEditStatusOpen] = useState(false);
-  const modalRef = useRef(null);
+  const [busca, setBusca] = useState("");
+  const [filtroEscola, setFiltroEscola] = useState("");
+  const [filtroTurma, setFiltroTurma] = useState("");
+  const [filtroSituacao, setFiltroSituacao] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [selecionados, setSelecionados] = useState(() => new Set());
 
-  const currentSchoolId = selectedEscola || user?.escola_id || "";
-
-  const getTurmaName = (id) => turmas.find((turma) => turma.id === id)?.nome || "—";
-  const getEscolaName = (id) => escolas.find((escola) => escola.id === id)?.nome || "—";
-
-  const escolaOptions = [
-    { value: "", label: "Todas as escolas" },
-    ...escolas.map((escola) => ({ value: String(escola.id), label: escola.nome })).sort((a, b) => a.label.localeCompare(b.label)),
-  ];
-
-  const turmaOptions = [
-    { value: "", label: "Todas as turmas" },
-    ...turmas.map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label)),
-  ];
-
-  const reportFormatOptions = [
-    { value: "pdf", label: "PDF" },
-    { value: "csv", label: "Planilha (.csv)" },
-  ];
-
-  const prepareReportRows = (students, occurrences) =>
-    montarLinhasRelatorio(students, occurrences, { nomeTurma: getTurmaName, nomeEscola: getEscolaName });
-
-  const generateCsvReport = (rows) => {
-    downloadCsv(montarCsvRelatorio(rows), `relatorio-ocorrencias-alunos-${new Date().toISOString().split("T")[0]}.csv`);
-  };
-
-  const generatePdfReport = async (rows) => {
-    const doc = await gerarPdfFichas(rows, { logo: logoImg });
-    doc.save(`fichas-individuais-alunos-${new Date().toISOString().split("T")[0]}.pdf`);
-  };
-
-  const openEditAluno = (aluno) => {
-    setEditingAluno(aluno);
-    setEditForm({
-      nome: aluno.nome || "",
-      matricula: aluno.matricula || "",
-      turma_id: aluno.turma_id || "",
-      escola_id: aluno.escola_id || "",
-      status: aluno.status || "",
-      responsavel_nome: aluno.responsavel_nome || "",
-      responsavel_whatsapp: aluno.responsavel_whatsapp || "",
-      whatsapp_opt_in: Boolean(aluno.responsavel_whatsapp_opt_in_em),
-    });
-    setEditModalOpen(true);
-  };
-
-  const handleSaveAluno = async () => {
-    if (!editingAluno || !editForm) return;
-
-    const { nome, matricula, turma_id, escola_id, status, responsavel_nome, responsavel_whatsapp, whatsapp_opt_in } = editForm;
-    const phoneDigits = String(responsavel_whatsapp || "").replace(/\D/g, "");
-    if (phoneDigits && ![10, 11, 12, 13].includes(phoneDigits.length)) {
-      notify.error("Informe um WhatsApp válido com DDD (e código 55 opcional).");
-      return;
-    }
-    if (whatsapp_opt_in && (!phoneDigits || !responsavel_nome.trim())) {
-      notify.error("Para ativar avisos, preencha o nome e o número do responsável.");
-      return;
-    }
-    if (!nome || !matricula || !turma_id || !escola_id) {
-      notify.error("Preencha nome, matrícula, turma e escola.");
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from("alunos")
-        .update({
-          nome, matricula, turma_id, escola_id, status,
-          responsavel_nome: responsavel_nome.trim() || null,
-          responsavel_whatsapp: responsavel_whatsapp.trim() || null,
-          responsavel_whatsapp_opt_in_em: null,
-          responsavel_whatsapp_opt_in_por: null,
-        })
-        .eq("id", editingAluno.id);
-
-      if (error) {
-        console.error(error);
-        notify.error("Erro ao salvar dados do aluno.");
-        return;
-      }
-
-      // Consent is recorded only after the phone update, because the DB trigger
-      // invalidates consent whenever the number is changed.
-      const consentTime = whatsapp_opt_in ? new Date().toISOString() : null;
-      if (whatsapp_opt_in) {
-        const { error: consentError } = await supabase.from("alunos")
-          .update({ responsavel_whatsapp_opt_in_em: consentTime, responsavel_whatsapp_opt_in_por: user?.id || null })
-          .eq("id", editingAluno.id);
-        if (consentError) {
-          notify.error("Dados salvos, mas não foi possível registrar a autorização do WhatsApp.");
-          return;
-        }
-      }
-      setAlunos((prev) =>
-        prev.map((aluno) =>
-          aluno.id === editingAluno.id ? {
-            ...aluno, nome, matricula, turma_id, escola_id, status,
-            responsavel_nome: responsavel_nome.trim() || null,
-            responsavel_whatsapp: responsavel_whatsapp.trim() || null,
-            responsavel_whatsapp_opt_in_em: consentTime,
-            responsavel_whatsapp_opt_in_por: whatsapp_opt_in ? user?.id || null : null,
-          } : aluno,
-        ),
-      );
-      setEditModalOpen(false);
-      setEditingAluno(null);
-      notify.success("Aluno atualizado com sucesso.");
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro ao atualizar o aluno.");
-    }
-  };
-
-  const openDeleteAluno = (aluno) => {
-    setAlunoToDelete(aluno);
-    setDeleteAlunoConfirmText("");
-    setDeleteAlunoModalOpen(true);
-  };
-
-  const handleDeleteAluno = async () => {
-    if (!alunoToDelete) return;
-    if (deleteAlunoConfirmText.trim().toUpperCase() !== "EXCLUIR") {
-      notify.error("Digite EXCLUIR para confirmar a exclusão.");
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from("alunos")
-        .delete()
-        .eq("id", alunoToDelete.id);
-
-      if (error) {
-        console.error(error);
-        notify.error("Erro ao excluir o aluno.");
-        return;
-      }
-
-      setAlunos((prev) => prev.filter((aluno) => aluno.id !== alunoToDelete.id));
-      setSelectedAlunoIds((prev) => prev.filter((id) => id !== alunoToDelete.id));
-      setDeleteAlunoModalOpen(false);
-      setAlunoToDelete(null);
-      notify.success("Aluno excluído com sucesso.");
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro ao excluir o aluno.");
-    }
-  };
-
-  const filteredAlunos = useMemo(() => {
-    return alunos.filter((aluno) => {
-      const searchValue = search.trim().toLowerCase();
-      const matchesSearch = !searchValue ||
-        aluno.nome?.toLowerCase().includes(searchValue) ||
-        aluno.matricula?.toLowerCase().includes(searchValue);
-      const matchesEscola = !selectedEscola || aluno.escola_id === selectedEscola;
-      const matchesTurma = !selectedTurma || aluno.turma_id === selectedTurma;
-      return matchesSearch && matchesEscola && matchesTurma;
-    });
-  }, [alunos, search, selectedEscola, selectedTurma]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredAlunos.length / pageSize));
-  const paginatedAlunos = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredAlunos.slice(start, start + pageSize);
-  }, [filteredAlunos, currentPage]);
+  // { tipo: "novo" | "editar" | "excluir" | "importar" | "transferir" | "excluirTurma" | "fichas", aluno? }
+  const [janela, setJanela] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [formatoFichas, setFormatoFichas] = useState("pdf");
 
   useEffect(() => {
-    setCurrentPage(1);
-  }, [search, selectedEscola, selectedTurma]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
-
-  const selectedCount = selectedAlunoIds.length;
-
-  useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const escolasQuery = supabase.from("escolas").select("id, nome").order("nome", { ascending: true });
-        const turmasQuery = supabase.from("turmas").select("id, nome, escola_id").order("nome", { ascending: true });
-        const alunosQuery = supabase
-          .from("alunos")
-          .select("id, nome, matricula, turma_id, escola_id, status, responsavel_nome, responsavel_whatsapp, responsavel_whatsapp_opt_in_em")
-          .order("nome", { ascending: true });
-
-        if (user?.role_id !== 1 && user?.escola_id) {
-          alunosQuery.eq("escola_id", user.escola_id);
-          turmasQuery.eq("escola_id", user.escola_id);
-          escolasQuery.eq("id", user.escola_id);
-        }
-
-        const [escolasResult, turmasResult, alunosResult] = await Promise.all([
-          escolasQuery,
-          turmasQuery,
-          alunosQuery,
-        ]);
-
-        setEscolas(escolasResult.data || []);
-        setTurmas(turmasResult.data || []);
-        setAlunos(alunosResult.data || []);
-      } catch (err) {
-        console.error(err);
-        notify.error("Erro ao carregar dados de alunos.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    load();
+    let ativo = true;
+    carregarAlunos({ escolaId: escolaDoEscopo(user) })
+      .then((dados) => { if (ativo) { setAlunos(dados.alunos); setTurmas(dados.turmas); setEscolas(dados.escolas); } })
+      .catch((e) => { console.error(e); notify.error("Não foi possível carregar os alunos."); })
+      .finally(() => { if (ativo) setCarregando(false); });
+    return () => { ativo = false; };
   }, [user]);
 
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (modalRef.current && !modalRef.current.contains(event.target)) {
-        setEditEscolaOpen(false);
-        setEditTurmaOpen(false);
-        setEditStatusOpen(false);
-      }
-    };
+  const turmaPorId = useMemo(() => new Map(turmas.map((t) => [String(t.id), t])), [turmas]);
+  const escolaPorId = useMemo(() => new Map(escolas.map((e) => [String(e.id), e])), [escolas]);
+  const variasEscolas = escolas.length > 1;
+  const turmasDoFiltro = useMemo(() => turmas.filter((t) => !filtroEscola || String(t.escola_id) === filtroEscola).sort(porNome), [turmas, filtroEscola]);
+  const alunosPorTurma = useMemo(() => {
+    const mapa = new Map();
+    alunos.forEach((a) => mapa.set(String(a.turma_id), (mapa.get(String(a.turma_id)) || 0) + 1));
+    return mapa;
+  }, [alunos]);
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const filtrados = useMemo(() => {
+    const termo = textoBusca(busca);
+    return alunos.filter((a) => {
+      if (filtroEscola && String(a.escola_id) !== filtroEscola) return false;
+      if (filtroTurma && String(a.turma_id) !== filtroTurma) return false;
+      if (filtroSituacao && (a.status || "normal") !== filtroSituacao) return false;
+      return !termo || textoBusca(a.nome).includes(termo) || String(a.matricula || "").toLowerCase().includes(termo);
+    });
+  }, [alunos, busca, filtroEscola, filtroTurma, filtroSituacao]);
 
-  const handleToggleAluno = (alunoId) => {
-    setSelectedAlunoIds((prev) =>
-      prev.includes(alunoId)
-        ? prev.filter((id) => id !== alunoId)
-        : [...prev, alunoId],
-    );
-  };
+  const contagemSituacao = useMemo(() => {
+    const base = alunos.filter((a) => (!filtroEscola || String(a.escola_id) === filtroEscola) && (!filtroTurma || String(a.turma_id) === filtroTurma));
+    return { "": base.length, ...Object.fromEntries(SITUACOES.map((s) => [s.value, base.filter((a) => (a.status || "normal") === s.value).length])) };
+  }, [alunos, filtroEscola, filtroTurma]);
 
-  const handleToggleAll = () => {
-    const visibleIds = filteredAlunos.map((aluno) => aluno.id);
-    const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedAlunoIds.includes(id));
-    if (allVisibleSelected) {
-      setSelectedAlunoIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
-      return;
-    }
-    setSelectedAlunoIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
-  };
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const visiveis = filtrados.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
+  const filtrando = Boolean(busca || filtroEscola || filtroTurma || filtroSituacao);
+  const mudarFiltro = (setter) => (valor) => { setter(valor); setPagina(1); };
+  const limparFiltros = () => { setBusca(""); setFiltroEscola(""); setFiltroTurma(""); setFiltroSituacao(""); setPagina(1); };
 
-  const handleDownloadTemplate = () => {
-    const templateSchoolId = currentSchoolId || "UUID_ESCOLA";
-    const templateTurmaId = selectedTurma || "UUID_TURMA";
-    const csv = `${CSV_HEADERS.join("\t")}\nNome do aluno\t123456\t${templateTurmaId}\t${templateSchoolId}\n`;
-    downloadCsv(csv, "alunos-template.csv");
-  };
+  const todosVisiveisMarcados = visiveis.length > 0 && visiveis.every((a) => selecionados.has(a.id));
+  const alternar = (id) => setSelecionados((atual) => { const novo = new Set(atual); if (novo.has(id)) novo.delete(id); else novo.add(id); return novo; });
+  const alternarVisiveis = () => setSelecionados((atual) => {
+    const novo = new Set(atual);
+    visiveis.forEach((a) => (todosVisiveisMarcados ? novo.delete(a.id) : novo.add(a.id)));
+    return novo;
+  });
 
-  const handleUploadCsv = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setFileName(file.name);
-    setFileErrors([]);
-    setUploading(true);
-
+  const executar = async (acao, sucesso) => {
+    setOcupado(true);
     try {
-      const text = await file.text();
-      const { rows, errors } = parseCsv(text);
-
-      if (errors.length > 0) {
-        setFileErrors(errors);
-        notify.error("O CSV contém erros. Verifique o arquivo e tente novamente.");
-        return;
-      }
-
-      if (rows.length === 0) {
-        notify.error("O CSV não contém registros válidos.");
-        return;
-      }
-
-      const { error } = await supabase.from("alunos").insert(rows);
-      if (error) {
-        console.error(error);
-        notify.error("Não foi possível inserir os alunos do CSV.");
-        return;
-      }
-
-      notify.success(`${rows.length} aluno(s) importado(s) com sucesso.`);
-      setSearch("");
-      setSelectedEscola("");
-      setSelectedTurma("");
-      setSelectedAlunoIds([]);
-      setFileName("");
-
-      const refreshedQuery = supabase
-        .from("alunos")
-        .select("id, nome, matricula, turma_id, escola_id")
-        .order("nome", { ascending: true });
-
-      if (user?.role_id !== 1 && user?.escola_id) {
-        refreshedQuery.eq("escola_id", user.escola_id);
-      }
-
-      const { data: refreshedAlunos } = await refreshedQuery;
-      setAlunos(refreshedAlunos || []);
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro ao processar o arquivo CSV.");
+      await acao();
+      if (sucesso) notify.success(sucesso);
+      setJanela(null);
+    } catch (e) {
+      console.error(e);
+      notify.error(e.message || "Não foi possível concluir a ação.");
     } finally {
-      setUploading(false);
+      setOcupado(false);
     }
   };
 
-  const handleBulkMove = async () => {
-    if (!sourceTurma || !targetTurma) {
-      notify.error("Selecione a turma de origem e de destino.");
-      return;
-    }
+  const salvar = (form) => executar(async () => {
+    const salvo = await salvarAluno({ id: janela.aluno?.id, dados: form, autorizadoPor: user?.id });
+    setAlunos((lista) => (janela.aluno ? lista.map((a) => (a.id === salvo.id ? salvo : a)) : [...lista, salvo].sort(porNome)));
+  }, janela?.aluno ? "Dados do aluno atualizados." : "Aluno cadastrado.");
 
-    if (sourceTurma === targetTurma) {
-      notify.error("A turma de destino deve ser diferente da turma de origem.");
-      return;
-    }
+  const excluir = () => executar(async () => {
+    await excluirAluno(janela.aluno.id);
+    setAlunos((lista) => lista.filter((a) => a.id !== janela.aluno.id));
+    setSelecionados((atual) => { const novo = new Set(atual); novo.delete(janela.aluno.id); return novo; });
+  }, "Aluno excluído.");
 
-    setBulkLoading(true);
-    try {
-      let query = supabase.from("alunos").update({ turma_id: targetTurma }).eq("turma_id", sourceTurma);
-      if (user?.role_id !== 1 && user?.escola_id) {
-        query = query.eq("escola_id", user.escola_id);
-      }
+  const importar = (linhas) => executar(async () => {
+    const novos = await importarAlunos(linhas);
+    setAlunos((lista) => [...lista, ...novos].sort(porNome));
+  }, `${linhas.length} aluno(s) importado(s).`);
 
-      const { error } = await query;
-      if (error) {
-        console.error(error);
-        notify.error("Não foi possível mover os alunos.");
-        return;
-      }
+  const transferir = ({ origem, destino }) => executar(async () => {
+    await transferirTurma({ origem, destino, escolaId: escolaDoEscopo(user) });
+    setAlunos((lista) => lista.map((a) => (String(a.turma_id) === String(origem) ? { ...a, turma_id: destino } : a)));
+  }, "Alunos transferidos.");
 
-      setAlunos((prev) =>
-        prev.map((aluno) =>
-          aluno.turma_id === sourceTurma ? { ...aluno, turma_id: targetTurma } : aluno,
-        ),
-      );
-      notify.success("Alunos movidos com sucesso.");
-      setSourceTurma("");
-      setTargetTurma("");
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro ao atualizar turmas.");
-    } finally {
-      setBulkLoading(false);
-    }
-  };
+  const excluirTurma = (turmaId) => executar(async () => {
+    await excluirAlunosDaTurma({ turmaId, escolaId: escolaDoEscopo(user) });
+    setAlunos((lista) => lista.filter((a) => String(a.turma_id) !== String(turmaId)));
+    setSelecionados(new Set());
+  }, "Alunos da turma excluídos.");
 
-  const handleDownloadFinalReport = async () => {
-    const rows = selectedCount > 0 ? alunos.filter((aluno) => selectedAlunoIds.includes(aluno.id)) : filteredAlunos;
-    if (rows.length === 0) {
-      notify.error("Nenhum aluno selecionado para o relatório.");
-      return;
-    }
+  const alvoFichas = selecionados.size ? alunos.filter((a) => selecionados.has(a.id)) : filtrados;
+  const gerarFichas = () => executar(async () => {
+    const { montarLinhasRelatorio, montarCsvRelatorio, gerarPdfFichas } = await import("../utils/relatorioAlunos");
+    const ocorrencias = await ocorrenciasDosAlunos(alvoFichas.map((a) => a.id));
+    const linhas = montarLinhasRelatorio(alvoFichas, ocorrencias, {
+      nomeTurma: (id) => turmaPorId.get(String(id))?.nome || "—",
+      nomeEscola: (id) => escolaPorId.get(String(id))?.nome || "—",
+    });
+    const dia = new Date().toISOString().split("T")[0];
+    if (formatoFichas === "pdf") (await gerarPdfFichas(linhas, { logo: logoImg })).save(`fichas-alunos-${dia}.pdf`);
+    else downloadCsv(montarCsvRelatorio(linhas), `ocorrencias-alunos-${dia}.csv`);
+  }, "Fichas geradas.");
 
-    setReportLoading(true);
-    try {
-      const alunoIds = rows.map((aluno) => aluno.id);
-      const { data: occurrences, error } = await supabase
-        .from("ocorrencias")
-        .select("id, aluno_id, categoria, tipo, descricao, data_ocorrido, professor_nome, ocorrencia_origem_id")
-        .in("aluno_id", alunoIds);
-
-      if (error) {
-        console.error(error);
-        notify.error("Erro ao buscar ocorrências para o relatório.");
-        return;
-      }
-
-      const reportRows = prepareReportRows(rows, occurrences || []);
-
-      if (reportFormat === "pdf") {
-        await generatePdfReport(reportRows);
-      } else {
-        generateCsvReport(reportRows);
-      }
-
-      notify.success("Relatório gerado com sucesso.");
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro ao gerar o relatório.");
-    } finally {
-      setReportLoading(false);
-    }
-  };
-
-  const handleDeleteCompleted = async () => {
-    if (!selectedTurma) {
-      notify.error("Selecione uma turma para excluir os alunos.");
-      return;
-    }
-
-    if (confirmDeleteText.trim().toUpperCase() !== "EXCLUIR") {
-      notify.error("Digite EXCLUIR para confirmar a exclusão.");
-      return;
-    }
-
-    setBulkLoading(true);
-    try {
-      let query = supabase.from("alunos").delete().eq("turma_id", selectedTurma);
-      if (user?.role_id !== 1 && user?.escola_id) {
-        query = query.eq("escola_id", user.escola_id);
-      }
-      const { error } = await query;
-      if (error) {
-        console.error(error);
-        notify.error("Não foi possível excluir os alunos.");
-        return;
-      }
-
-      setAlunos((prev) => prev.filter((aluno) => aluno.turma_id !== selectedTurma));
-      setSelectedAlunoIds((prev) => {
-        const alunosToDelete = alunos.filter((a) => a.turma_id === selectedTurma).map((a) => a.id);
-        return prev.filter((id) => !alunosToDelete.includes(id));
-      });
-      setDeleteModalOpen(false);
-      setConfirmDeleteText("");
-      notify.success("Alunos excluídos com sucesso.");
-    } catch (err) {
-      console.error(err);
-      notify.error("Erro ao excluir alunos.");
-    } finally {
-      setBulkLoading(false);
-    }
-  };
+  const turmaSugerida = filtroTurma || "";
 
   return (
-    <div className="flex min-w-0 w-full flex-col gap-8 dark:bg-slate-950">
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <PageTitle
-          title="Gestão de Alunos"
-          subtitle="Filtre, mova turmas e importe os alunos por planilha CSV."
-        />
+    <div className="flex w-full min-w-0 flex-col gap-6 text-slate-900 dark:text-white">
+      <CabecalhoGestao
+        subtitulo="Cadastro de alunos, turmas e fichas de ocorrências."
+        acoes={(
+          <>
+            <MaisAcoes itens={[
+              { rotulo: "Transferir turma inteira", descricao: "Mover todos os alunos de uma turma para outra", icone: FaExchangeAlt, onClick: () => setJanela({ tipo: "transferir" }) },
+              { rotulo: "Excluir alunos de uma turma", descricao: "Apaga os alunos e as ocorrências deles", icone: FaUsersSlash, perigo: true, onClick: () => setJanela({ tipo: "excluirTurma" }) },
+            ]} />
+            <Button variant="secondary" className={BOTAO_CONTORNO} onClick={() => setJanela({ tipo: "importar" })}><FaFileUpload /> Importar planilha</Button>
+            <Button onClick={() => setJanela({ tipo: "novo" })}><FaPlus /> Novo aluno</Button>
+          </>
+        )}
+      />
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button
-            onClick={() => navigate(-1)}
-            variant="outline"
-          >
-            Voltar
-          </Button>
-
-          <Button
-            onClick={handleDownloadTemplate}
-            className="whitespace-nowrap"
-            disabled={!selectedTurma}
-          >
-            {selectedTurma
-              ? "Baixar template CSV"
-              : "Selecione a turma para baixar"}
-          </Button>
-        </div>
-      </div>
-
-        <Modal
-          isOpen={editModalOpen}
-          onClose={() => {
-            setEditModalOpen(false);
-            setEditingAluno(null);
-            setEditForm(null);
-          }}
-          title="Editar aluno"
-        >
-          {editForm && (
-            <div ref={modalRef} className="space-y-4">
-              <FormInput
-                label="Nome"
-                value={editForm.nome}
-                onChange={(e) => setEditForm((p) => ({ ...p, nome: e.target.value }))}
-              />
-
-              <FormInput
-                label="Matrícula"
-                value={editForm.matricula}
-                onChange={(e) => setEditForm((p) => ({ ...p, matricula: e.target.value }))}
-              />
-
-              <CustomSelect
-                label="Escola"
-                value={String(editForm.escola_id || "")}
-                onChange={(val) => setEditForm((p) => ({ ...p, escola_id: val }))}
-                options={escolaOptions}
-                placeholder="Selecione a escola"
-              />
-
-              <CustomSelect
-                label="Turma"
-                value={String(editForm.turma_id || "")}
-                onChange={(val) => setEditForm((p) => ({ ...p, turma_id: val }))}
-                options={turmaOptions}
-                placeholder="Selecione a turma"
-              />
-
-              <CustomSelect
-                label="Status"
-                value={editForm.status || ""}
-                onChange={(val) => setEditForm((p) => ({ ...p, status: val }))}
-                options={[
-                  { value: "normal", label: "Normal" },
-                  { value: "suspenso", label: "Suspenso" },
-                  { value: "expulso", label: "Expulso" },
-                ]}
-                placeholder="Selecione o status"
-              />
-
-              <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                <p className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Avisos por WhatsApp aos responsáveis</p>
-                <div className="space-y-3">
-                  <FormInput
-                    label="Nome do responsável"
-                    value={editForm.responsavel_nome}
-                    onChange={(e) => setEditForm((p) => ({ ...p, responsavel_nome: e.target.value }))}
-                  />
-                  <FormInput
-                    label="WhatsApp do responsável (com DDD)"
-                    type="tel"
-                    placeholder="(88) 99999-9999"
-                    value={editForm.responsavel_whatsapp}
-                    onChange={(e) => setEditForm((p) => ({ ...p, responsavel_whatsapp: e.target.value, whatsapp_opt_in: false }))}
-                  />
-                  <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-slate-700 dark:text-slate-300">
-                    <input
-                      type="checkbox"
-                      className="mt-1 h-4 w-4 rounded accent-green-700"
-                      checked={editForm.whatsapp_opt_in}
-                      onChange={(e) => setEditForm((p) => ({ ...p, whatsapp_opt_in: e.target.checked }))}
-                    />
-                    <span>Confirmo que o responsável autorizou o recebimento de avisos escolares neste número de WhatsApp. Posso apresentar o registro dessa autorização.</span>
-                  </label>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Sem autorização, nenhum aviso automático será enviado. Alterar o telefone exige nova autorização.
-                    O envio também depende da ativação oficial pela escola.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => { setEditModalOpen(false); setEditingAluno(null); setEditForm(null); }}>
-                  Cancelar
-                </Button>
-
-                <Button onClick={handleSaveAluno}>
-                  Salvar
-                </Button>
-              </div>
-            </div>
+      <section className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:p-5">
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_16rem_16rem]">
+          <CampoBusca valor={busca} onChange={mudarFiltro(setBusca)} placeholder="Buscar por nome ou matrícula" />
+          {variasEscolas && (
+            <CustomSelect value={filtroEscola} onChange={(v) => { mudarFiltro(setFiltroEscola)(v); setFiltroTurma(""); }} placeholder="Todas as escolas" options={[{ value: "", label: "Todas as escolas" }, ...escolas.map((e) => ({ value: String(e.id), label: e.nome }))]} />
           )}
-        </Modal>
-
-        <Modal
-          isOpen={deleteAlunoModalOpen}
-          onClose={() => { setDeleteAlunoModalOpen(false); setAlunoToDelete(null); setDeleteAlunoConfirmText(""); }}
-          title="Excluir aluno"
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-slate-700 dark:text-slate-300">
-              Tem certeza que deseja excluir o aluno <strong>{alunoToDelete?.nome}</strong>? Esta ação não pode ser desfeita.
-            </p>
-
-            <div>
-              <p className="text-sm text-slate-500">Digite <strong>EXCLUIR</strong> para confirmar.</p>
-              <FormInput
-                value={deleteAlunoConfirmText}
-                onChange={(e) => setDeleteAlunoConfirmText(e.target.value)}
-                className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setDeleteAlunoModalOpen(false); setAlunoToDelete(null); setDeleteAlunoConfirmText(""); }}>
-                Cancelar
-              </Button>
-
-              <Button variant="destructive" onClick={handleDeleteAluno} disabled={deleteAlunoConfirmText.trim().toUpperCase() !== "EXCLUIR"}>
-                Excluir
-              </Button>
-            </div>
-          </div>
-        </Modal>
-
-        <Modal
-          isOpen={deleteModalOpen}
-          onClose={() => { setDeleteModalOpen(false); setConfirmDeleteText(""); }}
-          title="Excluir alunos da turma"
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-slate-700 dark:text-slate-300">
-              Tem certeza que deseja excluir <strong>todos os alunos da turma {turmas.find((t) => t.id === selectedTurma)?.nome}</strong>? Esta ação não pode ser desfeita.
-            </p>
-
-            <div>
-              <p className="text-sm text-slate-500">Digite <strong>EXCLUIR</strong> para confirmar.</p>
-              <FormInput
-                value={confirmDeleteText}
-                onChange={(e) => setConfirmDeleteText(e.target.value)}
-                className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setConfirmDeleteText(""); }}>
-                Cancelar
-              </Button>
-
-              <Button variant="destructive" onClick={handleDeleteCompleted} disabled={confirmDeleteText.trim().toUpperCase() !== "EXCLUIR" || bulkLoading}>
-                {bulkLoading ? "Excluindo..." : "Excluir"}
-              </Button>
-            </div>
-          </div>
-        </Modal>
-
-      <div className="grid min-w-0 grid-cols-1 gap-6">
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">1. Encontrar alunos</h2>
-          <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">Use os filtros para localizar rapidamente os alunos que deseja consultar.</p>
-          <div className="grid gap-4 md:grid-cols-2">
-            <CustomSelect label="Escola" value={selectedEscola} onChange={(value) => { setSelectedEscola(value); setSelectedTurma(""); setSelectedAlunoIds([]); }} options={escolaOptions} placeholder="Todas as escolas" />
-            <CustomSelect label="Turma" value={selectedTurma} onChange={(value) => { setSelectedTurma(value); setSelectedAlunoIds([]); }} options={[{ value: "", label: "Todas as turmas" }, ...turmas.filter((turma) => !selectedEscola || String(turma.escola_id) === String(selectedEscola)).map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label))]} placeholder="Todas as turmas" />
-          </div>
-          <div className="mt-4"><FormInput label="Buscar por nome ou matrícula" placeholder="Digite o nome ou a matrícula do aluno" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 dark:bg-slate-800/70">
-            <p className="text-sm text-slate-600 dark:text-slate-300">{loading ? "Carregando alunos..." : <><strong className="text-slate-900 dark:text-white">{filteredAlunos.length}</strong> aluno(s) encontrado(s)</>}</p>
-            {(search || selectedEscola || selectedTurma) && <Button variant="outline" size="sm" onClick={() => { setSearch(""); setSelectedEscola(""); setSelectedTurma(""); setSelectedAlunoIds([]); }}>Limpar filtros</Button>}
-          </div>
-        </section>
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">2. Transferir alunos entre turmas</h2>
-          <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">Esta ação transfere todos os alunos da turma de origem para a turma de destino.</p>
-          <div className="grid gap-4 md:grid-cols-2">
-            <CustomSelect label="Turma de origem" value={sourceTurma} onChange={setSourceTurma} options={[{ value: "", label: "Selecione a turma de origem" }, ...turmas.filter((turma) => !selectedEscola || String(turma.escola_id) === String(selectedEscola)).map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label))]} placeholder="Selecione a turma de origem" />
-            <CustomSelect label="Turma de destino" value={targetTurma} onChange={setTargetTurma} options={[{ value: "", label: "Selecione a turma de destino" }, ...turmas.filter((turma) => !selectedEscola || String(turma.escola_id) === String(selectedEscola)).filter((turma) => String(turma.id) !== String(sourceTurma)).map((turma) => ({ value: String(turma.id), label: turma.nome })).sort((a, b) => a.label.localeCompare(b.label))]} placeholder="Selecione a turma de destino" />
-          </div>
-          {sourceTurma && <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">Serão transferidos <strong>{alunos.filter((aluno) => String(aluno.turma_id) === String(sourceTurma)).length}</strong> aluno(s) de <strong>{getTurmaName(sourceTurma)}</strong>.</p>}
-          <div className="mt-4 flex flex-wrap gap-3"><Button onClick={handleBulkMove} disabled={bulkLoading || !sourceTurma || !targetTurma || sourceTurma === targetTurma}>{bulkLoading ? "Transferindo alunos..." : "Transferir todos os alunos"}</Button>{(sourceTurma || targetTurma) && <Button variant="outline" onClick={() => { setSourceTurma(""); setTargetTurma(""); }} disabled={bulkLoading}>Cancelar seleção</Button>}</div>
-        </section>
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">3. Relatórios e remoção</h2>
-          <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">Selecione alunos na tabela para gerar um relatório individualizado. Sem seleção, o relatório considera os resultados dos filtros.</p>
-          <div className="grid gap-4 sm:grid-cols-2"><CustomSelect label="Formato do relatório" value={reportFormat} onChange={setReportFormat} options={reportFormatOptions} placeholder="Selecione o formato" /><div className="flex flex-col justify-end gap-2 sm:flex-row"><Button onClick={handleDownloadFinalReport} disabled={reportLoading || (selectedCount === 0 && filteredAlunos.length === 0)} className="w-full sm:w-auto">{reportLoading ? "Gerando relatório..." : "Gerar relatório"}</Button><Button variant="destructive" onClick={() => { setConfirmDeleteText(""); setDeleteModalOpen(true); }} disabled={!selectedTurma || alunos.filter((aluno) => String(aluno.turma_id) === String(selectedTurma)).length === 0} className="w-full sm:w-auto">Excluir turma selecionada</Button></div></div>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">A exclusão remove todos os alunos da turma selecionada e exige confirmação. Para excluir apenas uma pessoa, use “Excluir” na tabela.</p>
-        </section>
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-6">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">4. Importar alunos por planilha</h2>
-          <p className="mt-1 mb-4 text-sm text-slate-500 dark:text-slate-400">Importe vários alunos de uma vez usando um arquivo CSV. Baixe o modelo e preencha os dados antes de enviar.</p>
-          <div className="flex flex-wrap items-center gap-3"><Button onClick={handleDownloadTemplate} disabled={!selectedTurma}>Baixar modelo CSV</Button>{!selectedTurma && <span className="text-xs text-slate-500 dark:text-slate-400">Selecione uma turma nos filtros para preencher o modelo automaticamente.</span>}</div>
-          <div className="mt-4"><FormInput label="Arquivo CSV" type="file" accept=".csv" onChange={handleUploadCsv} disabled={uploading} className="block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-4 file:rounded-full file:border-0 file:bg-green-700 file:px-4 file:py-2 file:font-semibold file:text-white" /></div>
-          {uploading && <p className="mt-2 text-sm text-blue-700 dark:text-blue-300">Validando e importando arquivo...</p>}{fileName && <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Arquivo selecionado: {fileName}</p>}
-          {fileErrors.length > 0 && <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"><p className="font-semibold">Corrija os seguintes erros no CSV:</p><ul className="mt-1 list-disc pl-5">{fileErrors.map((error, index) => <li key={index}>{error}</li>)}</ul></div>}
-          {turmas.length > 0 && <details className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200">Ver IDs das turmas (opção avançada)</summary><div className="grid gap-2 border-t border-slate-200 p-3 dark:border-slate-700">{turmas.map((turma) => <div key={turma.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800"><span className="break-all font-mono text-xs text-slate-700 dark:text-slate-300">{turma.id} — {turma.nome}</span><Button size="sm" variant="outline" onClick={() => copyToClipboard(String(turma.id))}>Copiar ID</Button></div>)}</div></details>}
-        </section>
-      </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Alunos encontrados
-            </p>
-
-            <p className="text-2xl font-bold text-slate-900 dark:text-white">
-              {filteredAlunos.length}
-            </p>
-          </div>
-
-          <div className="text-sm text-slate-600 dark:text-slate-300">
-            {selectedCount > 0
-              ? `${selectedCount} aluno(s) selecionado(s)`
-              : "Selecione alunos para ações rápidas"}
-          </div>
+          <CustomSelect value={filtroTurma} onChange={mudarFiltro(setFiltroTurma)} placeholder="Todas as turmas" showSearch options={[{ value: "", label: "Todas as turmas" }, ...turmasDoFiltro.map((t) => ({ value: String(t.id), label: `${t.nome} (${alunosPorTurma.get(String(t.id)) || 0})` }))]} />
         </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por situação">
+          <ChipFiltro ativo={!filtroSituacao} rotulo="Todos" total={contagemSituacao[""]} onClick={() => mudarFiltro(setFiltroSituacao)("")} />
+          {SITUACOES.map((s) => (
+            <ChipFiltro key={s.value} ativo={filtroSituacao === s.value} rotulo={s.label} total={contagemSituacao[s.value]} onClick={() => mudarFiltro(setFiltroSituacao)(filtroSituacao === s.value ? "" : s.value)} />
+          ))}
+          {filtrando && <Button variant="ghost" size="sm" onClick={limparFiltros}>Limpar filtros</Button>}
+        </div>
+      </section>
 
-        <div className="mt-4 overflow-x-auto rounded-3xl border border-slate-200 dark:border-slate-700">
+      {/* Barra da seleção / fichas */}
+      {!carregando && filtrados.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-950 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {selecionados.size
+              ? <><strong className="text-slate-900 dark:text-white">{selecionados.size}</strong> aluno(s) selecionado(s) · <button type="button" className="font-semibold text-green-700 hover:underline dark:text-green-400" onClick={() => setSelecionados(new Set())}>limpar seleção</button></>
+              : <><strong className="text-slate-900 dark:text-white">{filtrados.length}</strong> {filtrando ? `de ${alunos.length} ` : ""}aluno(s) · marque na lista para gerar fichas só de alguns</>}
+          </p>
+          <Button variant="secondary" size="sm" className={BOTAO_CONTORNO} onClick={() => setJanela({ tipo: "fichas" })}><FaFileAlt /> Fichas de ocorrências ({alvoFichas.length})</Button>
+        </div>
+      )}
+
+      {carregando ? (
+        <div className="rounded-3xl border border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-slate-800">Carregando alunos...</div>
+      ) : !filtrados.length ? (
+        <Vazio
+          titulo={filtrando ? "Nenhum aluno com esses filtros" : "Nenhum aluno cadastrado"}
+          texto={filtrando ? "Confira a busca ou limpe os filtros." : "Cadastre um aluno ou importe a turma inteira de uma planilha com nome e matrícula."}
+          acao={filtrando
+            ? <Button variant="secondary" onClick={limparFiltros}>Limpar filtros</Button>
+            : <div className="flex flex-wrap justify-center gap-2"><Button variant="secondary" onClick={() => setJanela({ tipo: "importar" })}><FaFileUpload /> Importar planilha</Button><Button onClick={() => setJanela({ tipo: "novo" })}><FaPlus /> Novo aluno</Button></div>}
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
-                <th className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                  <FormInput
-                    type="checkbox"
-                    checked={filteredAlunos.length > 0 && filteredAlunos.every((aluno) => selectedAlunoIds.includes(aluno.id))}
-                    onChange={handleToggleAll}
-                  />
-                </th>
-
-                <th className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                  Aluno
-                </th>
-
-                <th className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                  Matrícula
-                </th>
-
-                <th className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                  Turma
-                </th>
-
-                <th className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                  Escola
-                </th>
-
-                <th className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                  Status
-                </th>
-
-                <th className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
-                  Ações
-                </th>
+                <th className="w-10 px-4 py-3"><input type="checkbox" className="h-4 w-4 accent-green-700" checked={todosVisiveisMarcados} onChange={alternarVisiveis} aria-label="Selecionar alunos desta página" /></th>
+                <th className="px-4 py-3 font-semibold">Aluno</th>
+                <th className="hidden px-4 py-3 font-semibold sm:table-cell">Turma</th>
+                {variasEscolas && <th className="px-4 py-3 font-semibold">Escola</th>}
+                <th className="px-4 py-3 font-semibold">Situação</th>
+                <th className="px-4 py-3 text-right font-semibold">Ações</th>
               </tr>
             </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-6 text-center text-slate-500 dark:text-slate-400"
-                  >
-                    Carregando alunos...
-                  </td>
-                </tr>
-              ) : filteredAlunos.length ===
-                0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-6 text-center text-slate-500 dark:text-slate-400"
-                  >
-                    Nenhum aluno encontrado.
-                  </td>
-                </tr>
-              ) : (
-                paginatedAlunos.map((aluno) => (
-                  <tr
-                    key={aluno.id}
-                    className="border-b border-slate-200 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50"
-                  >
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {visiveis.map((a) => {
+                const s = situacao(a.status);
+                return (
+                  <tr key={a.id} className={`transition hover:bg-slate-50 dark:hover:bg-slate-900/60 ${selecionados.has(a.id) ? "bg-green-50/60 dark:bg-green-950/20" : ""}`}>
+                    <td className="px-4 py-3"><input type="checkbox" className="h-4 w-4 accent-green-700" checked={selecionados.has(a.id)} onChange={() => alternar(a.id)} aria-label={`Selecionar ${a.nome}`} /></td>
                     <td className="px-4 py-3">
-                      <FormInput
-                        type="checkbox"
-                        checked={selectedAlunoIds.includes(
-                          aluno.id
-                        )}
-                        onChange={() =>
-                          handleToggleAluno(
-                            aluno.id
-                          )
-                        }
-                      />
+                      <p className="font-semibold text-slate-900 dark:text-white">{a.nome}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Matrícula {a.matricula || "—"}<span className="sm:hidden"> · {turmaPorId.get(String(a.turma_id))?.nome || "Sem turma"}</span></p>
                     </td>
-
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">
-                      {aluno.nome}
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {aluno.matricula ||
-                        "—"}
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {getTurmaName(
-                        aluno.turma_id
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {getEscolaName(
-                        aluno.escola_id
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {aluno.status ||
-                        "normal"}
-                    </td>
-
-                    <td className="flex flex-wrap gap-2 px-4 py-3">
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() =>
-                          openEditAluno(
-                            aluno
-                          )
-                        }
-                      >
-                        Editar
-                      </Button>
-
-                      <Button
-                        size="xs"
-                        variant="destructive"
-                        onClick={() =>
-                          openDeleteAluno(
-                            aluno
-                          )
-                        }
-                      >
-                        Excluir
-                      </Button>
+                    <td className="hidden px-4 py-3 text-slate-600 dark:text-slate-300 sm:table-cell">{turmaPorId.get(String(a.turma_id))?.nome || "Sem turma"}</td>
+                    {variasEscolas && <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{escolaPorId.get(String(a.escola_id))?.nome || "—"}</td>}
+                    <td className="px-4 py-3"><Selo tom={s.tom}>{s.label}</Selo></td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1">
+                        <Button size="sm" variant="ghost" onClick={() => setJanela({ tipo: "editar", aluno: a })} aria-label={`Editar ${a.nome}`}><FaEdit /> <span className="hidden sm:inline">Editar</span></Button>
+                        <Button size="icon-sm" variant="ghost" className={BOTAO_EXCLUIR} onClick={() => setJanela({ tipo: "excluir", aluno: a })} aria-label={`Excluir ${a.nome}`} title="Excluir"><FaTrash /></Button>
+                      </div>
                     </td>
                   </tr>
-                ))
-              )}
+                );
+              })}
             </tbody>
           </table>
         </div>
+      )}
 
-        <div className="grid w-full grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
-          <p className="text-center text-sm text-slate-500 dark:text-slate-400 sm:text-left">
-            {filteredAlunos.length === 0
-              ? "Nenhum aluno para exibir"
-              : `Mostrando ${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, filteredAlunos.length)} de ${filteredAlunos.length} alunos`}
-          </p>
-          <div className="flex justify-center sm:col-start-2 sm:row-start-1">
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-            />
-          </div>
-          <div aria-hidden="true" className="hidden sm:block" />
+      {!carregando && filtrados.length > POR_PAGINA && (
+        <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+          <p className="text-sm text-slate-500 dark:text-slate-400">Mostrando {(paginaAtual - 1) * POR_PAGINA + 1}–{Math.min(paginaAtual * POR_PAGINA, filtrados.length)} de {filtrados.length}</p>
+          <Pagination currentPage={paginaAtual} totalPages={totalPaginas} onPageChange={setPagina} />
         </div>
-      </div>
+      )}
+
+      {(janela?.tipo === "novo" || janela?.tipo === "editar") && (
+        <AlunoModal key={janela.aluno?.id || "novo"} aberto inicial={janela.aluno} escolas={escolas} turmas={turmas} turmaSugerida={turmaSugerida} salvando={ocupado} onFechar={() => setJanela(null)} onSalvar={salvar} />
+      )}
+      {janela?.tipo === "excluir" && (
+        <ConfirmarExclusaoModal aberto titulo="Excluir aluno" rotuloBotao="Excluir aluno" excluindo={ocupado} onFechar={() => setJanela(null)} onConfirmar={excluir}>
+          <p><strong>{janela.aluno.nome}</strong> (matrícula {janela.aluno.matricula || "—"}) e todas as ocorrências dele serão apagados.</p>
+        </ConfirmarExclusaoModal>
+      )}
+      {janela?.tipo === "importar" && (
+        <ImportarAlunosModal aberto turmas={turmasDoFiltro} turmaSugerida={turmaSugerida} matriculasExistentes={new Set(alunos.map((a) => String(a.matricula)))} importando={ocupado} onFechar={() => setJanela(null)} onImportar={importar} />
+      )}
+      {janela?.tipo === "transferir" && (
+        <TransferirTurmaModal aberto turmas={turmasDoFiltro} contagem={alunosPorTurma} turmaSugerida={turmaSugerida} salvando={ocupado} onFechar={() => setJanela(null)} onConfirmar={transferir} />
+      )}
+      {janela?.tipo === "excluirTurma" && (
+        <ExcluirTurmaModal aberto turmas={turmasDoFiltro} contagem={alunosPorTurma} turmaSugerida={turmaSugerida} salvando={ocupado} onFechar={() => setJanela(null)} onConfirmar={excluirTurma} />
+      )}
+      {janela?.tipo === "fichas" && (
+        <Modal isOpen onClose={() => setJanela(null)} title="Fichas de ocorrências">
+          <div className="flex flex-col gap-5">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              {selecionados.size ? `Fichas dos ${alvoFichas.length} aluno(s) selecionado(s).` : `Fichas dos ${alvoFichas.length} aluno(s) ${filtrando ? "que aparecem com os filtros atuais" : "cadastrados"}.`}
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Formato">
+              {[{ v: "pdf", t: "PDF", d: "Uma ficha por aluno, pronta para imprimir" }, { v: "csv", t: "Planilha (CSV)", d: "Todas as ocorrências em linhas" }].map((o) => (
+                <label key={o.v} className={`flex cursor-pointer flex-col rounded-2xl border p-3 transition ${formatoFichas === o.v ? "border-green-600 bg-green-50/60 dark:bg-green-950/20" : "border-slate-200 dark:border-slate-700"}`}>
+                  <span className="flex items-center gap-2 text-sm font-semibold"><input type="radio" name="formato" value={o.v} checked={formatoFichas === o.v} onChange={() => setFormatoFichas(o.v)} className="accent-green-700" />{o.t}</span>
+                  <span className="ml-6 text-xs text-slate-500 dark:text-slate-400">{o.d}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+              <Button variant="secondary" onClick={() => setJanela(null)} disabled={ocupado}>Cancelar</Button>
+              <Button onClick={gerarFichas} disabled={ocupado || !alvoFichas.length}>{ocupado ? "Gerando..." : "Gerar fichas"}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 };

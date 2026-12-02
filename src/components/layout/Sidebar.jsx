@@ -112,8 +112,7 @@ export const Sidebar = ({ open, setOpen }) => {
 
           {canSeeManagement && (
             <>
-              <So to="/app/gestao" icon={FaPaste} text="Gestão" onClick={handleClick} />
-              <So to="/app/gestao/senhas-alunos" icon={FaKey} text="Senhas dos alunos" onClick={handleClick} />
+              <So to="/app/gestao" icon={FaPaste} text="Gestão" onClick={handleClick} ativoEm={['/app/gestao/alunos', '/app/gestao/senhas-alunos']} end />
             </>
           )}
 

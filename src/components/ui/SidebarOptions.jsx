@@ -1,11 +1,15 @@
-import { NavLink } from "react-router-dom"
+import { NavLink, useLocation } from "react-router-dom"
 
-export const SidebarOptions = ({ to, icon, text, onClick, end = false }) => {
+export const SidebarOptions = ({ to, icon, text, onClick, end = false, ativoEm }) => {
   const IconComponent = icon
+  const { pathname } = useLocation()
 
   return (
     <NavLink to={to} end={end} onClick={onClick}>
-      {({ isActive }) => (
+      {({ isActive: ativoPelaRota }) => {
+        // ativoEm: lista de rotas que também marcam o item (ex.: abas de uma área)
+        const isActive = ativoPelaRota || Boolean(ativoEm?.some((rota) => pathname === rota || pathname.startsWith(`${rota}/`)))
+        return (
         <div
           className={`relative flex items-center gap-2 p-2 text-base leading-6 font-normal cursor-pointer group ${isActive
             ? "bg-green-700 dark:bg-green-800 text-white rounded-xl"
@@ -22,7 +26,8 @@ export const SidebarOptions = ({ to, icon, text, onClick, end = false }) => {
               }`}
           ></span>
         </div>
-      )}
+        )
+      }}
     </NavLink>
   )
 }

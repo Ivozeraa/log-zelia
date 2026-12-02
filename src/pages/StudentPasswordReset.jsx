@@ -5,7 +5,7 @@ import { supabase } from "../utils/supabase";
 import { notify } from "../utils/notify";
 import { Button } from "../components/ui/Button";
 import { Modal } from "../components/ui/Modal";
-import { PageTitle } from "../components/ui/PageTitle";
+import { CabecalhoGestao } from "../components/gestao/ui";
 import { FormInput } from "../components/ui/FormInput";
 
 const inputClass =
@@ -108,13 +108,8 @@ export const StudentPasswordReset = () => {
   };
 
   return (
-    <div className="flex w-full flex-col gap-8 text-slate-900 dark:text-white">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <PageTitle
-          title="Senhas dos alunos"
-          subtitle="Redefina o acesso de alunos que perderam a senha de consulta de ocorrências."
-        />
-      </div>
+    <div className="flex w-full flex-col gap-6 text-slate-900 dark:text-white">
+      <CabecalhoGestao subtitulo="Redefina o acesso de alunos que perderam a senha de consulta de ocorrências." />
 
       <section className="rounded-3xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/50 dark:bg-amber-950/20 sm:p-6">
         <div className="flex gap-4">
