@@ -58,45 +58,51 @@ export const CustomSelect = ({
 
     const updatePosition = () => {
       const rect = triggerRef.current.getBoundingClientRect();
+      // No celular (principalmente iOS) a área visível é menor que innerHeight
+      // por causa das barras do navegador e do teclado.
+      const viewport = window.visualViewport;
+      const alturaVisivel = viewport ? viewport.height + viewport.offsetTop : window.innerHeight;
+      const larguraVisivel = viewport ? viewport.width + viewport.offsetLeft : window.innerWidth;
       const viewportPadding = 12;
       const gap = 8;
       const width = Math.min(
         Math.max(rect.width, menuMinWidth),
-        window.innerWidth - viewportPadding * 2,
+        larguraVisivel - viewportPadding * 2,
       );
       const left = Math.max(
         viewportPadding,
-        Math.min(rect.left, window.innerWidth - width - viewportPadding),
+        Math.min(rect.left, larguraVisivel - width - viewportPadding),
       );
 
-      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - viewportPadding - gap);
+      const spaceBelow = Math.max(0, alturaVisivel - rect.bottom - viewportPadding - gap);
       const spaceAbove = Math.max(0, rect.top - viewportPadding - gap);
       const optionCount = Math.max(0, visibleOptions.length - (multiple ? visibleOptions.filter((option) => option.value === "").length : 0));
-      const estimatedContentHeight = Math.min(
+      const alturaConteudo = Math.min(
         380,
-        Math.max(48, optionCount * 44 + (showSearch ? 60 : 0) + (multiple ? 58 : 0)),
+        Math.max(48, optionCount * 44 + (showSearch ? 60 : 0) + (multiple ? 58 : 0) + 12),
       );
-      const minimumSpaceBelow = 120;
-      const canOpenBelow = spaceBelow >= minimumSpaceBelow;
-      const openAbove = !canOpenBelow && spaceAbove > spaceBelow;
-      const maxHeight = openAbove
-        ? Math.max(120, Math.min(380, spaceAbove))
-        : Math.max(120, Math.min(380, spaceBelow));
-      const top = openAbove
-        ? Math.max(viewportPadding, rect.top - maxHeight - gap)
-        : rect.bottom + gap;
+      // Abre para baixo se o conteúdo cabe (ou se embaixo há mais espaço);
+      // senão abre para cima, colado no campo.
+      const openAbove = spaceBelow < Math.min(alturaConteudo, 220) && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(120, Math.min(380, openAbove ? spaceAbove : spaceBelow));
+      // Para cima, ancora pela parte de baixo do menu: ele fica encostado no
+      // campo mesmo quando tem menos opções que a altura máxima.
+      const posicaoVertical = openAbove
+        ? { bottom: Math.max(viewportPadding, window.innerHeight - rect.top + gap), top: undefined }
+        : { top: rect.bottom + gap, bottom: undefined };
 
-      void estimatedContentHeight;
-      setMenuPosition({ top, left, width, maxHeight });
+      setMenuPosition({ ...posicaoVertical, left, width, maxHeight });
     };
 
     updatePosition();
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
+    window.visualViewport?.addEventListener("resize", updatePosition);
 
     return () => {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
+      window.visualViewport?.removeEventListener("resize", updatePosition);
     };
   }, [open, menuMinWidth, visibleOptions, showSearch, multiple]);
 
@@ -210,6 +216,7 @@ export const CustomSelect = ({
           className="fixed z-[10050] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
           style={{
             top: menuPosition.top,
+            bottom: menuPosition.bottom,
             left: menuPosition.left,
             width: menuPosition.width,
             maxHeight: menuPosition.maxHeight,
