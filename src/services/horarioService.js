@@ -45,16 +45,19 @@ const normalizeDay = (day) => {
   return String(day || '');
 };
 const slotKey = (dia, slot) => `${normalizeDay(dia)}:${Number(slot)}`;
-const professorById = (items, id) => items.find((item) => String(item.id) === String(id));
 const maxConsecutives = (professor, vinculo) => Math.max(1, Number(vinculo?.max_aulas_consecutivas || professor?.max_aulas_consecutivas_default || 2));
-const daySlots = (schedule, day) => Object.values(schedule || {}).filter((item) => normalizeDay(item?.dia) === normalizeDay(day)).map((item) => Number(item.slot));
-const consecutiveIfPlaced = (schedule, day, slot) => {
-  const values = [...new Set([...daySlots(schedule, day), Number(slot)])].sort((a, b) => a - b);
+
+// Ocupação por dia: { [id]: { [dia]: number[] } }. Evita varrer a grade inteira
+// a cada candidato (era o custo dominante do gerador).
+const slotsDoDia = (ocupacao, id, day) => ocupacao[id]?.[day] || [];
+const ocupar = (ocupacao, id, day, slot) => { ((ocupacao[id] ||= {})[day] ||= []).push(Number(slot)); };
+const maiorSequencia = (slots, ...extras) => {
+  const values = [...new Set([...slots, ...extras.map(Number)])].sort((a, b) => a - b);
   let longest = 0; let run = 0; let previous = null;
   values.forEach((value) => { run = previous !== null && value === previous + 1 ? run + 1 : 1; longest = Math.max(longest, run); previous = value; });
   return longest;
 };
-const adjacentCount = (schedule, day, slot) => daySlots(schedule, day).filter((value) => value === Number(slot) - 1 || value === Number(slot) + 1).length;
+const vizinhos = (slots, slot) => slots.filter((value) => value === Number(slot) - 1 || value === Number(slot) + 1).length;
 
 export const mergeProfessores = (configuracao = {}, professores = []) => {
   const merged = [
@@ -80,11 +83,13 @@ export const generateHorario = ({ configuracao = {}, turmas = [], professores = 
   const validation = []; const generated = []; const unscheduled = []; const turmaSchedule = {}; const professorSchedule = {};
 
   const folgaMap = {};
-  folgas.forEach(({ professor_id, dia_semana }) => { if (professor_id) (folgaMap[String(professor_id)] ||= []).push(normalizeDay(dia_semana)); });
+  folgas.forEach(({ professor_id, dia_semana }) => { if (professor_id) (folgaMap[String(professor_id)] ||= new Set()).add(normalizeDay(dia_semana)); });
   const indisponibilidadeMap = {};
-  indisponibilidades.forEach(({ professor_id, dia_semana, aula_numero }) => { if (professor_id) (indisponibilidadeMap[String(professor_id)] ||= []).push(slotKey(dia_semana, aula_numero)); });
+  indisponibilidades.forEach(({ professor_id, dia_semana, aula_numero }) => { if (professor_id) (indisponibilidadeMap[String(professor_id)] ||= new Set()).add(slotKey(dia_semana, aula_numero)); });
   const formacaoMap = {};
-  formacoesArea.forEach(({ area_id, dia_semana, aula_numero }) => { if (area_id) (formacaoMap[String(area_id)] ||= []).push(slotKey(dia_semana, aula_numero)); });
+  formacoesArea.forEach(({ area_id, dia_semana, aula_numero }) => { if (area_id) (formacaoMap[String(area_id)] ||= new Set()).add(slotKey(dia_semana, aula_numero)); });
+  const ocupacaoTurma = {}; const ocupacaoProfessor = {};
+  const tem = (mapa, id, valor) => Boolean(mapa[id]?.has(valor));
 
   const rules = fcRules && !Array.isArray(fcRules) && Object.keys(fcRules).length ? fcRules : FC_RULES[Number(configuracao.semestre) || 1];
 
@@ -92,18 +97,19 @@ export const generateHorario = ({ configuracao = {}, turmas = [], professores = 
     const turmaId = String(turma.id); const rule = rules?.[getTurmaSerie(turma.nome || turma.turma_nome || '')]; const professorId = pdtMap[turmaId];
     if (!rule) return addProblem(validation, { turma: turma.nome || 'Turma', mensagem: `Não existe regra de FC para a série ${getTurmaSerie(turma.nome || '') || 'não identificada'} no semestre ${configuracao.semestre || 1}.` });
     if (!professorId) return addProblem(validation, { turma: turma.nome || 'Turma', mensagem: 'Turma sem PDT para a aula obrigatória de FC.' });
-    const professor = professorById(effectiveProfessores, professorId);
+    const professor = professorMap[String(professorId)];
     if (!professor) return addProblem(validation, { turma: turma.nome || 'Turma', professor: professorId, mensagem: 'O PDT informado não pertence à configuração atual.' });
     const key = slotKey(rule.dia, rule.slot);
     turmaSchedule[turmaId] ||= {}; professorSchedule[String(professorId)] ||= {};
-    if ((folgaMap[String(professorId)] || []).includes(rule.dia)) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: 'A FC obrigatória conflita com a folga do PDT.' });
-    if ((indisponibilidadeMap[String(professorId)] || []).includes(key)) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: 'A FC obrigatória conflita com a indisponibilidade do PDT.' });
-    if ((formacaoMap[String(professor.area_id)] || []).includes(key)) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: 'A FC obrigatória conflita com a formação da área do PDT.' });
+    if (tem(folgaMap, String(professorId), rule.dia)) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: 'A FC obrigatória conflita com a folga do PDT.' });
+    if (tem(indisponibilidadeMap, String(professorId), key)) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: 'A FC obrigatória conflita com a indisponibilidade do PDT.' });
+    if (tem(formacaoMap, String(professor.area_id), key)) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: 'A FC obrigatória conflita com a formação da área do PDT.' });
     if (turmaSchedule[turmaId][key] || professorSchedule[String(professorId)][key]) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: 'Conflito ao reservar a FC obrigatória.' });
     const max = maxConsecutives(professor, {});
-    if (consecutiveIfPlaced(professorSchedule[String(professorId)], rule.dia, rule.slot) > max) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: `A FC obrigatória excede o máximo de ${max} aulas consecutivas do PDT.` });
+    if (maiorSequencia(slotsDoDia(ocupacaoProfessor, String(professorId), rule.dia), rule.slot) > max) return addProblem(validation, { turma: turma.nome, professor: professor.nome, mensagem: `A FC obrigatória excede o máximo de ${max} aulas consecutivas do PDT.` });
     const item = { turma_id: turmaId, turma_nome: turma.nome || 'Turma', professor_id: String(professorId), professor_nome: professor.nome || 'PDT', disciplina_id: null, disciplina: 'Formação para a Cidadania', dia: rule.dia, slot: rule.slot, tipo: 'FC' };
     turmaSchedule[turmaId][key] = item; professorSchedule[String(professorId)][key] = item; generated.push(item);
+    ocupar(ocupacaoTurma, turmaId, rule.dia, rule.slot); ocupar(ocupacaoProfessor, String(professorId), rule.dia, rule.slot);
   });
 
   const tasks = vinculos.map((vinculo) => {
@@ -125,7 +131,7 @@ export const generateHorario = ({ configuracao = {}, turmas = [], professores = 
 
     const canUseSlot = (day, slot) => {
       const key = slotKey(day, slot);
-      return !((folgaMap[professorId] || []).includes(day) || (indisponibilidadeMap[professorId] || []).includes(key) || (formacaoMap[String(task.disciplina.area_id)] || []).includes(key) || professorSchedule[professorId]?.[key] || turmaSchedule[turmaId]?.[key]);
+      return !(tem(folgaMap, professorId, day) || tem(indisponibilidadeMap, professorId, key) || tem(formacaoMap, String(task.disciplina.area_id), key) || professorSchedule[professorId]?.[key] || turmaSchedule[turmaId]?.[key]);
     };
 
     const placeLesson = (day, slot) => {
@@ -136,6 +142,8 @@ export const generateHorario = ({ configuracao = {}, turmas = [], professores = 
       turmaSchedule[turmaId][key] = record;
       professorSchedule[professorId][key] = record;
       generated.push(record);
+      ocupar(ocupacaoTurma, turmaId, day, slot);
+      ocupar(ocupacaoProfessor, professorId, day, slot);
       distributed += 1;
       remaining -= 1;
     };
@@ -150,13 +158,11 @@ export const generateHorario = ({ configuracao = {}, turmas = [], professores = 
           const secondDefinition = SLOT_DEFINITIONS[index + 1];
           if (firstDefinition.time.split(' - ')[1] !== secondDefinition.time.split(' - ')[0]) return;
           if (!canUseSlot(day, firstSlot) || !canUseSlot(day, secondSlot)) return;
-          const projected = { ...(professorSchedule[professorId] || {}) };
-          projected[slotKey(day, firstSlot)] = { dia: day, slot: firstSlot };
-          projected[slotKey(day, secondSlot)] = { dia: day, slot: secondSlot };
-          if (consecutiveIfPlaced(projected, day, secondSlot) > task.maxConsecutivo) return;
-          const turmaLoad = daySlots(turmaSchedule[turmaId], day).length;
-          const professorLoad = daySlots(professorSchedule[professorId], day).length;
-          const adjacent = adjacentCount(professorSchedule[professorId] || {}, day, firstSlot) + adjacentCount(professorSchedule[professorId] || {}, day, secondSlot);
+          const doProfessor = slotsDoDia(ocupacaoProfessor, professorId, day);
+          if (maiorSequencia(doProfessor, firstSlot, secondSlot) > task.maxConsecutivo) return;
+          const turmaLoad = slotsDoDia(ocupacaoTurma, turmaId, day).length;
+          const professorLoad = doProfessor.length;
+          const adjacent = vizinhos(doProfessor, firstSlot) + vizinhos(doProfessor, secondSlot);
           pairCandidates.push({ day, firstSlot, secondSlot, score: adjacent * 20 - turmaLoad * 3 - professorLoad * 2 });
         });
       });
@@ -177,10 +183,11 @@ export const generateHorario = ({ configuracao = {}, turmas = [], professores = 
       const candidates = [];
       WEEK_DAYS.forEach((day) => SLOT_DEFINITIONS.forEach(({ slot }) => {
         if (!canUseSlot(day, slot)) return;
-        if (consecutiveIfPlaced(professorSchedule[professorId] || {}, day, slot) > task.maxConsecutivo) return;
-        const adjacent = adjacentCount(professorSchedule[professorId] || {}, day, slot);
-        const turmaLoad = daySlots(turmaSchedule[turmaId], day).length;
-        const professorLoad = daySlots(professorSchedule[professorId], day).length;
+        const doProfessor = slotsDoDia(ocupacaoProfessor, professorId, day);
+        if (maiorSequencia(doProfessor, slot) > task.maxConsecutivo) return;
+        const adjacent = vizinhos(doProfessor, slot);
+        const turmaLoad = slotsDoDia(ocupacaoTurma, turmaId, day).length;
+        const professorLoad = doProfessor.length;
         candidates.push({ day, slot, score: adjacent * 20 - turmaLoad * 3 - professorLoad * 2 + (remaining === 1 ? 1 : 0) });
       }));
       candidates.sort((a, b) => b.score - a.score || a.slot - b.slot || WEEK_DAYS.indexOf(a.day) - WEEK_DAYS.indexOf(b.day));

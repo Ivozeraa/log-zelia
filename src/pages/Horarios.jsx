@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FaCalendarAlt, FaCheck, FaFileExcel, FaFilePdf, FaPlus, FaSpinner, FaTrash, FaUserPlus } from 'react-icons/fa';
 import logoImg from '../assets/images/logoEEEP.png';
-import { supabase } from '../utils/supabase';
 import { notify } from '../utils/notify';
 import { useAuth } from '../hooks/useAuth';
 import { PageTitle } from '../components/ui/PageTitle';
@@ -21,13 +20,14 @@ import {
   steps,
   newId,
   normalize,
-  byId,
   selectedTurmas,
   ruleFor,
-  makeAreas,
   emptyConfig,
 } from '../components/horarios/config';
-import { gerarPdfHorario, gerarExcelHorario } from '../components/horarios/exportacao';
+import { carregarBase, carregarConfiguracao, excluirConfiguracao, payloadConfiguracao, salvarConfiguracao, salvarGrade } from '../services/horarioRepositorio';
+import { indexarCatalogo, materiasCompativeis } from '../components/horarios/catalogo';
+
+const chave = (...partes) => partes.map(String).join('|');
 
 export const Horarios = () => {
   const { user } = useAuth();
@@ -64,6 +64,7 @@ export const Horarios = () => {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [deleteConfigModalOpen, setDeleteConfigModalOpen] = useState(false);
   const [deletingConfig, setDeletingConfig] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
   const schoolTurmas = useMemo(
     () =>
@@ -73,9 +74,35 @@ export const Horarios = () => {
     [turmas, currentConfig.escola_id],
   );
 
+  // Índices para não percorrer listas a cada busca por id durante a renderização.
+  const turmasPorId = useMemo(() => new Map(turmas.map((turma) => [String(turma.id), turma])), [turmas]);
+  const usuariosPorId = useMemo(() => new Map(usuarios.map((usuario) => [String(usuario.id), usuario])), [usuarios]);
+  const areasPorId = useMemo(() => new Map(currentConfig.areas.map((area) => [String(area.id), area])), [currentConfig.areas]);
+  const professoresPorId = useMemo(() => new Map(currentConfig.professores.map((professor) => [String(professor.id), professor])), [currentConfig.professores]);
+  const disciplinasPorId = useMemo(() => new Map(currentConfig.disciplinas.map((disciplina) => [String(disciplina.id), disciplina])), [currentConfig.disciplinas]);
+  const catalogoPorId = useMemo(() => new Map(disciplinaCatalogo.map((row) => [String(row.id), row])), [disciplinaCatalogo]);
+  const catalogoIndexado = useMemo(() => indexarCatalogo(disciplinaCatalogo), [disciplinaCatalogo]);
+  const turmasSelecionadas = useMemo(() => new Set(currentConfig.turmas.map(String)), [currentConfig.turmas]);
+  const turmaPdtDoProfessor = useMemo(
+    () => new Map(Object.entries(currentConfig.pdt || {}).map(([turmaId, professorId]) => [String(professorId), turmaId])),
+    [currentConfig.pdt],
+  );
+  const folgasMarcadas = useMemo(() => new Set(currentConfig.folgas.map((f) => chave(f.professor_id, Number(f.dia_semana)))), [currentConfig.folgas]);
+  const indisponiveis = useMemo(() => new Set(currentConfig.indisponibilidades.map((i) => chave(i.professor_id, Number(i.dia_semana), Number(i.aula_numero)))), [currentConfig.indisponibilidades]);
+  const formacoesMarcadas = useMemo(() => new Set(currentConfig.formacaoArea.map((f) => chave(f.area_id, Number(f.dia_semana), Number(f.aula_numero)))), [currentConfig.formacaoArea]);
+  const aulasPorTurma = useMemo(() => {
+    const mapa = new Map();
+    Object.entries(generatedSchedule.grid || {}).forEach(([turmaId, aulas]) => {
+      mapa.set(String(turmaId), new Map(aulas.map((aula) => [chave(aula.dia, Number(aula.slot)), aula])));
+    });
+    return mapa;
+  }, [generatedSchedule.grid]);
+  // Id de uma configuração recém-criada: ao selecioná-la não precisa recarregar do banco.
+  const ignorarProximaCarga = useRef(null);
+
   const allTurmasSelected =
     schoolTurmas.length > 0 &&
-    schoolTurmas.every((turma) => currentConfig.turmas.map(String).includes(String(turma.id)));
+    schoolTurmas.every((turma) => turmasSelecionadas.has(String(turma.id)));
 
   const areaOptions = useMemo(
     () => currentConfig.areas.map((area) => ({
@@ -93,18 +120,18 @@ export const Horarios = () => {
   const availablePdfCourses = useMemo(() => {
     const map = new Map();
     currentConfig.turmas.forEach((turmaId) => {
-      const course = getCourseStyle(byId(turmas, turmaId)?.nome);
+      const course = getCourseStyle(turmasPorId.get(String(turmaId))?.nome);
       if (!map.has(course.key)) map.set(course.key, course);
     });
     return Array.from(map.values());
-  }, [currentConfig.turmas, turmas]);
+  }, [currentConfig.turmas, turmasPorId]);
 
   const professorOptions = useMemo(
     () => currentConfig.professores.map((professor) => ({
       value: String(professor.id),
-      label: `${professor.nome}${byId(currentConfig.areas, professor.area_id) ? ` · ${byId(currentConfig.areas, professor.area_id).nome}` : ' · área pendente'}`,
+      label: `${professor.nome}${areasPorId.get(String(professor.area_id)) ? ` · ${areasPorId.get(String(professor.area_id)).nome}` : ' · área pendente'}`,
     })),
-    [currentConfig.professores, currentConfig.areas],
+    [currentConfig.professores, areasPorId],
   );
 
   const professorUsers = useMemo(
@@ -140,7 +167,7 @@ export const Horarios = () => {
   };
 
   const getTurmaCurriculum = (turmaId) => {
-    const turma = byId(turmas, turmaId);
+    const turma = turmasPorId.get(String(turmaId));
     const curso = catalogCourseFromTurma(turma?.nome);
     const match = String(turma?.nome || '').match(/(\d+)\s*º|\b(\d+)\b/);
     const serie = match ? Number(match[1] || match[2]) : null;
@@ -167,8 +194,8 @@ export const Horarios = () => {
       .trim();
 
     return normalize(turmaIds).slice().sort((a, b) => {
-      const turmaA = byId(turmas, a);
-      const turmaB = byId(turmas, b);
+      const turmaA = turmasPorId.get(String(a));
+      const turmaB = turmasPorId.get(String(b));
       const nameA = String(turmaA?.nome || '').trim();
       const nameB = String(turmaB?.nome || '').trim();
       const knownCourseA = catalogCourseFromTurma(nameA);
@@ -193,91 +220,14 @@ export const Horarios = () => {
     });
   };
 
-  const GENERAL_DISCIPLINE_NAMES = new Set([
-    'lingua portuguesa',
-    'portugues',
-    'redacao',
-    'arte',
-    'lingua estrangeira ingles',
-    'lingua estrangeira: ingles',
-    'lingua estrangeira',
-    'educacao fisica',
-    'historia',
-    'geografia',
-    'filosofia',
-    'sociologia',
-    'matematica',
-    'biologia',
-    'fisica',
-    'quimica',
-  ]);
-
   const catalogOptionsForTurmas = (turmaIds = [], professorId = linkDraft.professor_id) => {
-    const ids = Array.from(new Set((turmaIds || []).map(String)));
-    if (!ids.length) return [];
-
-    const normalize = (value = '') => String(value)
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim()
-      .toLowerCase();
-
-    const semester = Number(currentConfig.semestre);
-    const curricula = ids.map((turmaId) => {
-      const turma = byId(turmas, turmaId);
-      const curso = normalize(catalogCourseFromTurma(turma?.nome));
-      const match = String(turma?.nome || '').match(/(\d+)\s*º|\b(\d+)\b/);
-      const serie = match ? Number(match[1] || match[2]) : null;
-      return { curso, serie };
+    const professor = professoresPorId.get(String(professorId));
+    return materiasCompativeis({
+      indice: catalogoIndexado,
+      turmas: Array.from(new Set((turmaIds || []).map(String))).map((turmaId) => turmasPorId.get(turmaId)),
+      semestre: Number(currentConfig.semestre),
+      tecnico: areasPorId.get(String(professor?.area_id))?.base === 'tecnica',
     });
-
-    if (curricula.some((item) => !item.curso || !item.serie)) return [];
-
-    const rowsFor = (curriculum) => disciplinaCatalogo.filter((row) =>
-      normalize(row.curso) === curriculum.curso
-      && Number(row.serie) === Number(curriculum.serie)
-      && Number(row.semestre) === semester,
-    );
-
-    const isGeneral = (row) => {
-      const category = normalize(row?.categoria);
-      const name = normalize(row?.nome);
-      return category.includes('formacao geral')
-        || category === 'geral'
-        || GENERAL_DISCIPLINE_NAMES.has(name);
-    };
-    const isTechnical = (row) => {
-      const category = normalize(row?.categoria);
-      const area = normalize(row?.area_nome);
-      return category.includes('base tecnica')
-        || category.includes('tecnica')
-        || area.includes('tecnic');
-    };
-    const professor = byId(currentConfig.professores, professorId);
-    const professorArea = professor ? byId(currentConfig.areas, professor.area_id) : null;
-    const professorIsTechnical = professorArea?.base === 'tecnica';
-    const subjectFilter = professorIsTechnical ? isTechnical : isGeneral;
-
-    if (ids.length === 1) {
-      return rowsFor(curricula[0])
-        .filter(subjectFilter)
-        .sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0) || String(a.nome).localeCompare(String(b.nome)))
-        .map((row) => ({ value: String(row.id), label: row.nome }));
-    }
-
-    const commonMaps = curricula.map((curriculum) => {
-      const map = new Map();
-      rowsFor(curriculum).filter(subjectFilter).forEach((row) => map.set(normalize(row.nome), row));
-      return map;
-    });
-
-    const first = commonMaps[0];
-    const commonNames = [...first.keys()].filter((name) => commonMaps.every((map) => map.has(name)));
-
-    return commonNames
-      .map((name) => first.get(name))
-      .sort((a, b) => Number(a.ordem || 0) - Number(b.ordem || 0) || String(a.nome).localeCompare(String(b.nome)))
-      .map((row) => ({ value: String(row.id), label: row.nome }));
   };
 
   const getMateriaSettings = (item) => item.materia_settings || {};
@@ -292,33 +242,27 @@ export const Horarios = () => {
     return Array.from(groups.values());
   }, [currentConfig.professorTurmas]);
 
-  const selectedModalUser = byId(usuarios, professorDraft.usuario_id);
-  const selectedModalProfessor = byId(currentConfig.professores, editingProfessorId);
+  const selectedModalUser = usuariosPorId.get(String(professorDraft.usuario_id));
+  const selectedModalProfessor = professoresPorId.get(String(editingProfessorId));
 
   useEffect(() => {
     let active = true;
     const loadInitial = async () => {
       try {
         setLoading(true);
-        const results = await Promise.all([
-          supabase.from('escolas').select('*').order('nome', { ascending: true }),
-          supabase.from('turmas').select('*').order('nome', { ascending: true }),
-          supabase.from('horario_configuracoes').select('*').order('created_at', { ascending: false }),
-          supabase.from('usuarios').select('id, nome, escola_id, role_id, pdt').order('nome', { ascending: true }),
-          supabase.from('horario_disciplinas_catalogo').select('id, curso, curriculo, serie, semestre, nome, categoria, area_nome, ordem').eq('ativo', true).order('curso').order('serie').order('semestre').order('ordem'),
-        ]);
-        const error = results.find((result) => result.error)?.error;
-        if (error) throw error;
+        // Gestor de uma escola só precisa da própria escola; o administrador geral vê todas.
+        const escolaId = user?.escola_id && Number(user?.role_id) !== 1 ? user.escola_id : null;
+        const base = await carregarBase({ escolaId });
         if (!active) return;
-        setSchools(results[0].data || []);
-        setTurmas(results[1].data || []);
-        setConfigs(results[2].data || []);
-        setUsuarios(results[3].data || []);
-        setDisciplinaCatalogo(results[4].data || []);
-        if (!selectedConfigId && results[2].data?.length) {
-          setSelectedConfigId(String(results[2].data[0].id));
+        setSchools(base.escolas);
+        setTurmas(base.turmas);
+        setConfigs(base.configuracoes);
+        setUsuarios(base.usuarios);
+        setDisciplinaCatalogo(base.catalogo);
+        if (!selectedConfigId && base.configuracoes.length) {
+          setSelectedConfigId(String(base.configuracoes[0].id));
         } else if (!currentConfig.escola_id) {
-          setCurrentConfig((prev) => ({ ...prev, escola_id: user?.escola_id || results[0].data?.[0]?.id || '' }));
+          setCurrentConfig((prev) => ({ ...prev, escola_id: user?.escola_id || base.escolas[0]?.id || '' }));
         }
       } catch (error) {
         console.error(error);
@@ -334,6 +278,10 @@ export const Horarios = () => {
 
   useEffect(() => {
     if (!selectedConfigId) return;
+    if (ignorarProximaCarga.current === selectedConfigId) {
+      ignorarProximaCarga.current = null;
+      return;
+    }
     void loadConfiguration(selectedConfigId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedConfigId]);
@@ -342,102 +290,16 @@ export const Horarios = () => {
     try {
       setLoading(true);
       setGeneratedSchedule(emptyGrade);
-      const results = await Promise.all([
-        supabase.from('horario_configuracoes').select('*').eq('id', configId).maybeSingle(),
-        supabase.from('horario_config_turmas').select('*').eq('configuracao_id', configId),
-        supabase.from('horario_areas').select('*').eq('configuracao_id', configId).order('nome', { ascending: true }),
-        supabase.from('horario_disciplinas').select('*').eq('configuracao_id', configId).order('nome', { ascending: true }),
-        supabase.from('horario_professores').select('*').eq('configuracao_id', configId).order('nome', { ascending: true }),
-        supabase.from('horario_professor_turma').select('*').eq('configuracao_id', configId),
-        supabase.from('horario_pdt').select('*').eq('configuracao_id', configId),
-        supabase.from('horario_professor_folgas').select('*').eq('configuracao_id', configId),
-        supabase.from('horario_professor_indisponibilidades').select('*').eq('configuracao_id', configId),
-        supabase.from('horario_formacao_area').select('*').eq('configuracao_id', configId),
-        supabase.from('horario_grade_gerada').select('*').eq('configuracao_id', configId),
-      ]);
-      const error = results.find((result) => result.error)?.error;
-      if (error) throw error;
-      if (!results[0].data) throw new Error('Configuração não encontrada.');
-      const configTurmaMap = Object.fromEntries((results[1].data || []).map((row) => [String(row.turma_id), String(row.id)]));
-      const loadedAreas = makeAreas(results[2].data || []);
-      const loadedDisciplines = (results[3].data || []).map((row) => ({ ...row, area_id: row.area_id ? String(row.area_id) : '' }));
-      const loadedProfessors = (results[4].data || []).map((row) => ({
-        id: String(row.id),
-        usuario_id: row.usuario_id ? String(row.usuario_id) : null,
-        nome: row.nome || 'Professor',
-        area_id: row.area_id ? String(row.area_id) : '',
-        max_aulas_consecutivas_default: Number(row.max_aulas_consecutivas_default || 2),
-        observacao: row.observacao || '',
-        origem: row.origem || 'banco',
-      }));
-      const pdt = {};
-      (results[6].data || []).forEach((row) => {
-        const turmaId = results[1].data?.find((item) => String(item.id) === String(row.config_turma_id))?.turma_id;
-        if (turmaId) pdt[String(turmaId)] = String(row.professor_id);
-      });
-      const links = (results[5].data || []).map((row) => ({
-        id: String(row.id),
-        professor_id: String(row.professor_id),
-        turma_id: String(results[1].data?.find((item) => String(item.id) === String(row.config_turma_id))?.turma_id || ''),
-        disciplina_id: row.disciplina_id ? String(row.disciplina_id) : '',
-        aulas_semana: Number(row.aulas_semanais || 0),
-        max_aulas_consecutivas: Number(row.max_aulas_consecutivas || 2),
-      }));
-      const config = {
-        nome: results[0].data.nome || '',
-        escola_id: results[0].data.escola_id || '',
-        ano_letivo: Number(results[0].data.ano_letivo || new Date().getFullYear()),
-        semestre: Number(results[0].data.semestre || 1),
-        turmas: (results[1].data || []).map((row) => String(row.turma_id)),
-        configTurmaMap,
-        professores: loadedProfessors,
-        professorTurmas: links,
-        pdt,
-        folgas: results[7].data || [],
-        indisponibilidades: results[8].data || [],
-        formacaoArea: results[9].data || [],
-        areas: loadedAreas,
-        disciplinas: loadedDisciplines,
-      };
-      setCurrentConfig(config);
+      const { configuracao, grade } = await carregarConfiguracao(configId, turmas);
+      setCurrentConfig(configuracao);
       setCurrentStep(1);
-      rebuildGrade(results[10].data || [], config);
+      setGeneratedSchedule(grade || emptyGrade);
     } catch (error) {
       console.error(error);
       notify.error(`Não foi possível carregar a configuração: ${error.message || 'erro desconhecido'}.`);
     } finally {
       setLoading(false);
     }
-  };
-
-  const rebuildGrade = (rows, config) => {
-    if (!rows.length) {
-      setGeneratedSchedule(emptyGrade);
-      return;
-    }
-    const grid = {};
-    const schedule = [];
-    const validation = [];
-    [...rows].sort((a, b) => Number(a.dia_semana) - Number(b.dia_semana) || Number(a.aula_numero) - Number(b.aula_numero)).forEach((row) => {
-      const turmaId = Object.entries(config.configTurmaMap).find(([, id]) => String(id) === String(row.config_turma_id))?.[0];
-      const professor = byId(config.professores, row.professor_id);
-      const discipline = row.disciplina_id ? byId(config.disciplinas, row.disciplina_id) : null;
-      const record = {
-        turma_id: turmaId,
-        turma_nome: byId(turmas, turmaId)?.nome || 'Turma',
-        professor_id: row.professor_id,
-        professor_nome: professor?.nome || 'Professor',
-        disciplina_id: row.disciplina_id || null,
-        disciplina: row.tipo === 'fc' ? 'Formação para a Cidadania' : discipline?.nome || 'Disciplina não encontrada',
-        dia: WEEK_DAYS[Number(row.dia_semana) - 1] || '',
-        slot: Number(row.aula_numero),
-        tipo: row.tipo === 'fc' ? 'FC' : 'Regular',
-      };
-      if (!turmaId || !professor || (row.tipo !== 'fc' && !discipline)) validation.push({ bloqueante: true, mensagem: 'A grade persistida possui referência inválida.' });
-      (grid[String(turmaId)] ||= []).push(record);
-      schedule.push(record);
-    });
-    setGeneratedSchedule({ grid, schedule, validation, unscheduled: [] });
   };
 
   const validateConfig = (complete = false) => {
@@ -459,9 +321,9 @@ export const Horarios = () => {
       if (!discipline.nome?.trim() || !areaIds.has(String(discipline.area_id))) problems.push({ bloqueante: true, disciplina: discipline.nome, mensagem: `Disciplina "${discipline.nome || 'sem nome'}" precisa de área válida.` });
     });
     currentConfig.professorTurmas.forEach((link) => {
-      const professor = byId(currentConfig.professores, link.professor_id);
-      const turma = byId(turmas, link.turma_id);
-      const discipline = byId(currentConfig.disciplinas, link.disciplina_id);
+      const professor = professoresPorId.get(String(link.professor_id));
+      const turma = turmasPorId.get(String(link.turma_id));
+      const discipline = disciplinasPorId.get(String(link.disciplina_id));
       const aulas = Number(link.aulas_semana);
       const maxConsecutivas = Number(link.max_aulas_consecutivas);
       if (!professor || !turma || !discipline || !disciplineIds.has(String(link.disciplina_id)) || !areaIds.has(String(discipline.area_id)) || !Number.isFinite(aulas) || aulas <= 0 || !Number.isFinite(maxConsecutivas) || maxConsecutivas <= 0) {
@@ -470,7 +332,7 @@ export const Horarios = () => {
     });
     if (complete) {
       currentConfig.turmas.forEach((turmaId) => {
-        const turma = byId(turmas, turmaId);
+        const turma = turmasPorId.get(String(turmaId));
         const rule = ruleFor(turma, currentConfig.semestre);
         if (rule && !professorIds.has(String(currentConfig.pdt?.[turmaId]))) {
           problems.push({ bloqueante: true, turma: turma?.nome, mensagem: 'A turma precisa de um PDT pertencente à configuração.' });
@@ -478,7 +340,7 @@ export const Horarios = () => {
       });
     }
     Object.entries(currentConfig.pdt || {}).forEach(([turmaId, professorId]) => {
-      if (turmaIds.has(String(turmaId)) && !professorIds.has(String(professorId))) problems.push({ bloqueante: true, turma: byId(turmas, turmaId)?.nome, mensagem: 'O PDT selecionado não pertence à configuração.' });
+      if (turmaIds.has(String(turmaId)) && !professorIds.has(String(professorId))) problems.push({ bloqueante: true, turma: turmasPorId.get(String(turmaId))?.nome, mensagem: 'O PDT selecionado não pertence à configuração.' });
     });
     currentConfig.formacaoArea.forEach((item) => {
       if (!areaIds.has(String(item.area_id)) || Number(item.dia_semana) < 1 || Number(item.dia_semana) > 5 || Number(item.aula_numero) < 1 || Number(item.aula_numero) > 9) problems.push({ bloqueante: true, mensagem: 'Existe uma formação de área inválida.' });
@@ -516,7 +378,7 @@ export const Horarios = () => {
       notify.error('Selecione o professor e uma área válida.');
       return;
     }
-    const usuario = byId(usuarios, professorDraft.usuario_id);
+    const usuario = usuariosPorId.get(String(professorDraft.usuario_id));
     if (!usuario) return notify.error('Professor selecionado não foi encontrado.');
     if (Number(usuario.role_id) !== PROFESSOR_ROLE_ID) return notify.error('Somente usuários com cargo de professor podem ser adicionados.');
     const existing = currentConfig.professores.find((professor) => String(professor.usuario_id) === String(professorDraft.usuario_id));
@@ -579,7 +441,7 @@ export const Horarios = () => {
         });
       }
       const group = grouped.get(groupKey);
-      const discipline = byId(currentConfig.disciplinas, item.disciplina_id);
+      const discipline = disciplinasPorId.get(String(item.disciplina_id));
       const catalogRow = disciplinaCatalogo.find(
         (row) => row.curso === curriculum.curso
           && Number(row.serie) === Number(curriculum.serie)
@@ -656,7 +518,7 @@ export const Horarios = () => {
   }));
 
   const saveLinkFromModal = () => {
-    if (!linkDraft.professor_id || !byId(currentConfig.professores, linkDraft.professor_id)) return notify.error('Selecione um professor válido.');
+    if (!linkDraft.professor_id || !professoresPorId.get(String(linkDraft.professor_id))) return notify.error('Selecione um professor válido.');
     const links = [];
     const seenPairs = new Set();
     const nextDisciplines = [...currentConfig.disciplinas];
@@ -675,7 +537,7 @@ export const Horarios = () => {
         const aulas = Number(setting.aulas_semana);
         const maxConsecutivas = Number(setting.max_aulas_consecutivas);
         if (!Number.isFinite(aulas) || aulas <= 0 || !Number.isFinite(maxConsecutivas) || maxConsecutivas <= 0) throw new Error('Informe aulas por semana e máximo de consecutivas para todas as matérias.');
-        const row = byId(disciplinaCatalogo, catalogId);
+        const row = catalogoPorId.get(String(catalogId));
         if (!row) throw new Error('Matéria do catálogo não encontrada.');
         let discipline = nextDisciplines.find((entry) => entry.nome.trim().toLowerCase() === row.nome.trim().toLowerCase());
         if (!discipline) {
@@ -736,51 +598,27 @@ export const Horarios = () => {
       : Array.from(new Set([...prev.turmas, ...schoolTurmas.map((turma) => String(turma.id))])),
   }));
 
-  const saveConfiguration = async (complete = false) => {
+  const saveConfiguration = async (complete = false, { silencioso = false } = {}) => {
     const validation = validateConfig(complete);
     if (validation.length) {
       notify.error(validation[0].mensagem);
       return false;
     }
     setSaving(true);
-    const configId = selectedConfigId || newId('cfg');
-    const turmaRows = currentConfig.turmas.map((turmaId) => ({ id: currentConfig.configTurmaMap[String(turmaId)] || newId('ct'), configuracao_id: configId, escola_id: currentConfig.escola_id, turma_id: turmaId }));
-    const turmaMap = Object.fromEntries(turmaRows.map((row) => [String(row.turma_id), String(row.id)]));
-    const areaRows = currentConfig.areas.map((area) => ({ id: area.id || newId('area'), configuracao_id: configId, nome: area.nome, base: area.base }));
-    const disciplineRows = currentConfig.disciplinas.map((discipline) => ({ id: discipline.id || newId('disc'), configuracao_id: configId, nome: discipline.nome.trim(), area_id: discipline.area_id }));
-    const professorRows = currentConfig.professores.map((professor) => ({ id: professor.id || newId('prof'), configuracao_id: configId, usuario_id: professor.usuario_id || null, nome: professor.nome.trim(), origem: 'banco', area_id: professor.area_id, max_aulas_consecutivas_default: Number(professor.max_aulas_consecutivas_default || 2), observacao: professor.observacao || null }));
-    const professorIds = new Set(professorRows.map((row) => String(row.id)));
-    const linkRows = currentConfig.professorTurmas.map((item) => ({ id: item.id || newId('link'), configuracao_id: configId, professor_id: item.professor_id, disciplina_id: item.disciplina_id, config_turma_id: turmaMap[String(item.turma_id)], aulas_semanais: Number(item.aulas_semana), max_aulas_consecutivas: Number(item.max_aulas_consecutivas || 2) }));
-    const pdtRows = Object.entries(currentConfig.pdt || {}).filter(([turmaId, professorId]) => turmaMap[String(turmaId)] && professorIds.has(String(professorId))).map(([turmaId, professorId]) => ({ id: newId('pdt'), configuracao_id: configId, config_turma_id: turmaMap[String(turmaId)], professor_id: professorId }));
-    const payload = { id: configId, nome: currentConfig.nome.trim(), escola_id: currentConfig.escola_id, ano_letivo: Number(currentConfig.ano_letivo), semestre: Number(currentConfig.semestre), status: 'rascunho', created_by: user?.id || null, updated_at: new Date().toISOString() };
+    const nova = !selectedConfigId;
+    const payload = payloadConfiguracao(selectedConfigId || newId('cfg'), currentConfig, () => newId('ct'));
     try {
-      const configResult = await supabase.from('horario_configuracoes').upsert(payload, { onConflict: 'id' });
-      if (configResult.error) throw configResult.error;
-      for (const table of ['horario_pdt', 'horario_professor_turma', 'horario_professor_folgas', 'horario_professor_indisponibilidades', 'horario_formacao_area', 'horario_professores', 'horario_disciplinas', 'horario_config_turmas', 'horario_areas']) {
-        const result = await supabase.from(table).delete().eq('configuracao_id', configId);
-        if (result.error) throw new Error(`Falha ao limpar ${table}: ${result.error.message}`);
+      // Uma única chamada transacional: ou salva tudo, ou nada muda no banco.
+      const configId = await salvarConfiguracao(payload);
+      setCurrentConfig((prev) => ({ ...prev, configTurmaMap: payload.configTurmaMap }));
+      const resumo = { id: configId, nome: payload.nome, escola_id: payload.escola_id, ano_letivo: payload.ano_letivo, semestre: payload.semestre, status: 'rascunho' };
+      setConfigs((prev) => [{ ...resumo, created_at: prev.find((item) => String(item.id) === configId)?.created_at || new Date().toISOString() }, ...prev.filter((item) => String(item.id) !== configId)]);
+      if (nova) {
+        ignorarProximaCarga.current = configId;
+        setSelectedConfigId(configId);
       }
-      const inserts = [
-        [areaRows, 'horario_areas'],
-        [turmaRows, 'horario_config_turmas'],
-        [disciplineRows, 'horario_disciplinas'],
-        [professorRows, 'horario_professores'],
-        [linkRows, 'horario_professor_turma'],
-        [pdtRows, 'horario_pdt'],
-        [currentConfig.folgas.map((item) => ({ id: item.id || newId('folga'), configuracao_id: configId, professor_id: item.professor_id, dia_semana: Number(item.dia_semana) })), 'horario_professor_folgas'],
-        [currentConfig.indisponibilidades.map((item) => ({ id: item.id || newId('ind'), configuracao_id: configId, professor_id: item.professor_id, dia_semana: Number(item.dia_semana), aula_numero: Number(item.aula_numero) })), 'horario_professor_indisponibilidades'],
-        [currentConfig.formacaoArea.map((item) => ({ id: item.id || newId('formacao'), configuracao_id: configId, area_id: item.area_id, dia_semana: Number(item.dia_semana), aula_numero: Number(item.aula_numero) })), 'horario_formacao_area'],
-      ];
-      for (const [rows, table] of inserts) {
-        if (!rows.length) continue;
-        const result = await supabase.from(table).insert(rows);
-        if (result.error) throw result.error;
-      }
-      setCurrentConfig((prev) => ({ ...prev, configTurmaMap: turmaMap, areas: areaRows, disciplinas: disciplineRows, professores: professorRows }));
-      setConfigs((prev) => [{ ...payload, created_at: prev.find((item) => String(item.id) === String(configId))?.created_at || new Date().toISOString() }, ...prev.filter((item) => String(item.id) !== String(configId))]);
-      setSelectedConfigId(configId);
-      notify.success('Configuração salva com sucesso.');
-      return true;
+      if (!silencioso) notify.success('Configuração salva com sucesso.');
+      return configId;
     } catch (error) {
       console.error(error);
       notify.error(`Não foi possível salvar: ${error.message || 'erro desconhecido'}.`);
@@ -794,29 +632,8 @@ export const Horarios = () => {
     if (!selectedConfigId) return;
     setDeletingConfig(true);
     try {
-      const relatedTables = [
-        'horario_grade_gerada',
-        'horario_pdt',
-        'horario_professor_turma',
-        'horario_professor_folgas',
-        'horario_professor_indisponibilidades',
-        'horario_formacao_area',
-        'horario_professores',
-        'horario_disciplinas',
-        'horario_config_turmas',
-        'horario_areas',
-      ];
-
-      for (const table of relatedTables) {
-        const result = await supabase.from(table).delete().eq('configuracao_id', selectedConfigId);
-        if (result.error) throw new Error(`Falha ao excluir ${table}: ${result.error.message}`);
-      }
-
-      const configResult = await supabase
-        .from('horario_configuracoes')
-        .delete()
-        .eq('id', selectedConfigId);
-      if (configResult.error) throw configResult.error;
+      // Turmas, professores, vínculos, restrições e grade saem em cascata.
+      await excluirConfiguracao(selectedConfigId);
 
       const nextConfigs = configs.filter((config) => String(config.id) !== String(selectedConfigId));
       const nextConfigId = nextConfigs[0]?.id ? String(nextConfigs[0].id) : '';
@@ -845,7 +662,7 @@ export const Horarios = () => {
 
   const nextStep = async () => {
   if (currentStep === 2 && !currentConfig.turmas.length) return notify.error('Selecione ao menos uma turma.');
-  if (currentStep === 3 && currentConfig.professores.some((professor) => !byId(currentConfig.areas, professor.area_id))) return notify.error('Todos os professores precisam de uma área válida.');
+  if (currentStep === 3 && currentConfig.professores.some((professor) => !areasPorId.get(String(professor.area_id)))) return notify.error('Todos os professores precisam de uma área válida.');
   if (currentStep === 4) {
     const invalid = validateConfig(false);
     if (invalid.length) return notify.error(invalid[0].mensagem);
@@ -887,44 +704,27 @@ export const Horarios = () => {
       setStatusMessage('Corrija os problemas bloqueantes antes de gerar.');
       return;
     }
-    const result = generateHorario({ configuracao: currentConfig, turmas: selectedTurmas(turmas, currentConfig.turmas), professores: currentConfig.professores, vinculos: currentConfig.professorTurmas, pdtMap: currentConfig.pdt, areas: currentConfig.areas, disciplinas: currentConfig.disciplinas, folgas: currentConfig.folgas, indisponibilidades: currentConfig.indisponibilidades, formacoesArea: currentConfig.formacaoArea, fcRules: FC_RULES[currentConfig.semestre] || FC_RULES[1] });
-    const hasBlocking = normalize(result.validation).some((item) => item.bloqueante !== false) || normalize(result.unscheduled).length > 0;
-    setGeneratedSchedule(result);
-    setCurrentStep(7);
-    if (hasBlocking) {
-      setStatusMessage('A grade não foi persistida porque existem conflitos ou aulas não distribuídas.');
-      return;
-    }
-    const saved = await saveGeneratedGrade(result);
-    if (saved) setStatusMessage(`Grade gerada e salva com sucesso: ${result.schedule.length} aulas.`);
-  };
-
-  const saveGeneratedGrade = async (result) => {
-    if (!selectedConfigId) {
-      notify.error('Salve a configuração antes de gerar o horário.');
-      return false;
-    }
+    setGenerating(true);
     try {
-      const configTurmasResult = await supabase.from('horario_config_turmas').select('id, turma_id').eq('configuracao_id', selectedConfigId);
-      if (configTurmasResult.error) throw configTurmasResult.error;
-      const turmaParaConfigTurma = Object.fromEntries((configTurmasResult.data || []).map((row) => [String(row.turma_id), String(row.id)]));
-      const deleteResult = await supabase.from('horario_grade_gerada').delete().eq('configuracao_id', selectedConfigId);
-      if (deleteResult.error) throw deleteResult.error;
-      const rows = normalize(result.schedule).map((aula) => {
-        const configTurmaId = turmaParaConfigTurma[String(aula.turma_id)];
-        if (!configTurmaId) throw new Error(`Turma ${aula.turma_nome || aula.turma_id} não possui config_turma_id.`);
-        return { id: newId('grade'), configuracao_id: selectedConfigId, config_turma_id: configTurmaId, dia_semana: WEEK_DAYS.indexOf(aula.dia) + 1, aula_numero: Number(aula.slot), professor_id: aula.professor_id, disciplina_id: aula.tipo === 'FC' ? null : aula.disciplina_id || null, tipo: aula.tipo === 'FC' ? 'fc' : 'aula' };
-      });
-      if (rows.length) {
-        const insertResult = await supabase.from('horario_grade_gerada').insert(rows);
-        if (insertResult.error) throw insertResult.error;
+      // Garante que o banco tem a configuração exatamente como está na tela antes de gravar a grade.
+      const configId = await saveConfiguration(true, { silencioso: true });
+      if (!configId) return;
+      const result = generateHorario({ configuracao: currentConfig, turmas: selectedTurmas(turmas, currentConfig.turmas), professores: currentConfig.professores, vinculos: currentConfig.professorTurmas, pdtMap: currentConfig.pdt, areas: currentConfig.areas, disciplinas: currentConfig.disciplinas, folgas: currentConfig.folgas, indisponibilidades: currentConfig.indisponibilidades, formacoesArea: currentConfig.formacaoArea, fcRules: FC_RULES[currentConfig.semestre] || FC_RULES[1] });
+      const hasBlocking = normalize(result.validation).some((item) => item.bloqueante !== false) || normalize(result.unscheduled).length > 0;
+      setGeneratedSchedule(result);
+      setCurrentStep(7);
+      if (hasBlocking) {
+        setStatusMessage('A grade não foi salva porque existem conflitos ou aulas não distribuídas.');
+        return;
       }
+      await salvarGrade(configId, normalize(result.schedule));
       notify.success('Grade salva no banco de dados.');
-      return true;
+      setStatusMessage(`Grade gerada e salva com sucesso: ${result.schedule.length} aulas.`);
     } catch (error) {
       console.error(error);
       notify.error(`Não foi possível salvar a grade: ${error.message || 'erro desconhecido'}.`);
-      return false;
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -933,11 +733,13 @@ export const Horarios = () => {
     let turmaIds = currentConfig.turmas;
     if (mode === 'course') {
       if (!courseKey) return notify.error('Selecione um curso para gerar o PDF.');
-      turmaIds = turmaIds.filter((turmaId) => getCourseStyle(byId(turmas, turmaId)?.nome).key === courseKey);
+      turmaIds = turmaIds.filter((turmaId) => getCourseStyle(turmasPorId.get(String(turmaId))?.nome).key === courseKey);
       if (!turmaIds.length) return notify.error('Nenhuma turma desse curso foi encontrada.');
     }
     setExportingPdf(true);
     try {
+      // A exportação (e o jsPDF) só é baixada quando alguém exporta.
+      const { gerarPdfHorario } = await import('../components/horarios/exportacao');
       const doc = await gerarPdfHorario({
         mode,
         turmaIds: sortTurmasForPdf(turmaIds),
@@ -971,6 +773,7 @@ export const Horarios = () => {
   const exportExcel = async () => {
     if (!generatedSchedule.schedule.length) return notify.error('Não há grade para exportar.');
     try {
+      const { gerarExcelHorario } = await import('../components/horarios/exportacao');
       const blob = await gerarExcelHorario({ turmaIds: currentConfig.turmas, turmas, grid: generatedSchedule.grid });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -994,7 +797,8 @@ export const Horarios = () => {
     );
   }
 
-  const blockingProblems = validateConfig(true);
+  // A validação completa só é exibida na etapa final.
+  const blockingProblems = currentStep === 7 ? validateConfig(true) : [];
   const gradeProblems = normalize(generatedSchedule.validation).filter((item) => item.bloqueante !== false);
   const unscheduled = normalize(generatedSchedule.unscheduled);
   const schoolName = schools.find((school) => String(school.id) === String(currentConfig.escola_id))?.nome || 'Escola';
@@ -1066,7 +870,7 @@ export const Horarios = () => {
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {schoolTurmas.map((turma) => {
-                const selected = currentConfig.turmas.map(String).includes(String(turma.id));
+                const selected = turmasSelecionadas.has(String(turma.id));
                 return (
                   <button key={turma.id} type="button" onClick={() => toggleTurma(turma.id)} className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${selected ? 'border-green-500 bg-green-50 shadow-sm dark:border-green-700 dark:bg-green-950/40' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:hover:bg-slate-900'}`}>
                     <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected ? 'border-green-600 bg-green-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>{selected && <FaCheck className="text-xs" />}</span>
@@ -1093,9 +897,9 @@ export const Horarios = () => {
 
             <div className="space-y-3">
               {currentConfig.professores.map((professor) => {
-                const usuario = byId(usuarios, professor.usuario_id);
-                const pdtTurma = Object.entries(currentConfig.pdt || {}).find(([, professorId]) => String(professorId) === String(professor.id))?.[0];
-                return <div key={professor.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-950"><div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-slate-900 dark:text-white">{professor.nome}</p>{usuario?.pdt && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">PDT</span>}</div><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400"><span>{byId(currentConfig.areas, professor.area_id)?.nome || 'Área pendente'}</span><span>Máx. {professor.max_aulas_consecutivas_default || 2} consecutivas</span>{pdtTurma && <span>PDT: {byId(turmas, pdtTurma)?.nome || 'Turma'}</span>}</div></div><div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" onClick={() => openProfessorModal(professor)}>Editar</Button><button type="button" onClick={() => removeProfessor(professor.id)} className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:hover:bg-red-950"><FaTrash /></button></div></div></div>;
+                const usuario = usuariosPorId.get(String(professor.usuario_id));
+                const pdtTurma = turmaPdtDoProfessor.get(String(professor.id));
+                return <div key={professor.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-950"><div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-slate-900 dark:text-white">{professor.nome}</p>{usuario?.pdt && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">PDT</span>}</div><div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400"><span>{areasPorId.get(String(professor.area_id))?.nome || 'Área pendente'}</span><span>Máx. {professor.max_aulas_consecutivas_default || 2} consecutivas</span>{pdtTurma && <span>PDT: {turmasPorId.get(String(pdtTurma))?.nome || 'Turma'}</span>}</div></div><div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" onClick={() => openProfessorModal(professor)}>Editar</Button><button type="button" onClick={() => removeProfessor(professor.id)} className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:hover:bg-red-950"><FaTrash /></button></div></div></div>;
               })}
               {!currentConfig.professores.length && <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700"><p className="font-semibold text-slate-700 dark:text-slate-200">Nenhum professor adicionado</p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Use o botão acima para adicionar professores com cargo de professor.</p></div>}
             </div>
@@ -1107,7 +911,7 @@ export const Horarios = () => {
           <div className="space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-900"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-semibold text-slate-900 dark:text-white">Atribuições por professor</h3><p className="mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-400">Uma atribuição reúne várias turmas do mesmo professor. Em cada turma você escolhe a matéria e a quantidade de aulas separadamente.</p></div><Button type="button" onClick={() => openLinkModal()}><FaPlus className="mr-2" /> Nova atribuição</Button></div></div>
 
-            <div className="space-y-4">{professorAssignmentGroups.map((assignment) => { const professor = byId(currentConfig.professores, assignment.professor_id); return <div key={assignment.professor_id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-950"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{professor?.nome || 'Professor'}</h3><span className="rounded-full bg-green-100 px-2.5 py-1 text-[11px] font-bold text-green-800 dark:bg-green-950 dark:text-green-300">{assignment.items.length} turma(s)</span></div><div className="mt-4 space-y-2">{assignment.items.map((item) => <div key={item.id} className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center dark:border-slate-800 dark:bg-slate-900"><div><span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Turma</span><p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{byId(turmas, item.turma_id)?.nome || 'Turma'}</p></div><div><span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Matéria</span><p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{byId(currentConfig.disciplinas, item.disciplina_id)?.nome || 'Disciplina'}</p></div><div className="rounded-lg bg-white px-3 py-2 text-center dark:bg-slate-950"><div className="text-sm font-bold text-slate-900 dark:text-white">{item.aulas_semana}</div><div className="text-[10px] uppercase tracking-wide text-slate-400">aulas/sem.</div></div><div className="rounded-lg bg-white px-3 py-2 text-center dark:bg-slate-950"><div className="text-sm font-bold text-slate-900 dark:text-white">{item.max_aulas_consecutivas}</div><div className="text-[10px] uppercase tracking-wide text-slate-400">máx.</div></div></div>)}</div></div><div className="flex shrink-0 gap-2"><Button type="button" variant="secondary" onClick={() => openLinkModal(assignment)}>Editar</Button><button type="button" onClick={() => removeAssignment(assignment.professor_id)} className="rounded-xl p-2 text-red-600 transition hover:bg-red-50 dark:hover:bg-red-950"><FaTrash /></button></div></div></div>; })}</div>
+            <div className="space-y-4">{professorAssignmentGroups.map((assignment) => { const professor = professoresPorId.get(String(assignment.professor_id)); return <div key={assignment.professor_id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-950"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{professor?.nome || 'Professor'}</h3><span className="rounded-full bg-green-100 px-2.5 py-1 text-[11px] font-bold text-green-800 dark:bg-green-950 dark:text-green-300">{assignment.items.length} turma(s)</span></div><div className="mt-4 space-y-2">{assignment.items.map((item) => <div key={item.id} className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center dark:border-slate-800 dark:bg-slate-900"><div><span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Turma</span><p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{turmasPorId.get(String(item.turma_id))?.nome || 'Turma'}</p></div><div><span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Matéria</span><p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{disciplinasPorId.get(String(item.disciplina_id))?.nome || 'Disciplina'}</p></div><div className="rounded-lg bg-white px-3 py-2 text-center dark:bg-slate-950"><div className="text-sm font-bold text-slate-900 dark:text-white">{item.aulas_semana}</div><div className="text-[10px] uppercase tracking-wide text-slate-400">aulas/sem.</div></div><div className="rounded-lg bg-white px-3 py-2 text-center dark:bg-slate-950"><div className="text-sm font-bold text-slate-900 dark:text-white">{item.max_aulas_consecutivas}</div><div className="text-[10px] uppercase tracking-wide text-slate-400">máx.</div></div></div>)}</div></div><div className="flex shrink-0 gap-2"><Button type="button" variant="secondary" onClick={() => openLinkModal(assignment)}>Editar</Button><button type="button" onClick={() => removeAssignment(assignment.professor_id)} className="rounded-xl p-2 text-red-600 transition hover:bg-red-50 dark:hover:bg-red-950"><FaTrash /></button></div></div></div>; })}</div>
 
             {!professorAssignmentGroups.length && <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">Nenhuma atribuição cadastrada. Crie uma para cada professor que tenha turmas e matérias vinculadas.</div>}
           </div>
@@ -1115,15 +919,15 @@ export const Horarios = () => {
 
         {currentStep === 5 && (
           <div className="space-y-6">
-            <div><h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Folgas</h3>{currentConfig.professores.map((professor) => <div key={professor.id} className="mb-2 flex flex-wrap items-center gap-2 border-b border-slate-100 py-2 last:border-0 dark:border-slate-800"><span className="w-40 text-sm font-medium text-slate-700 dark:text-slate-300">{professor.nome}</span>{[1, 2, 3, 4, 5].map((day) => { const selected = currentConfig.folgas.some((item) => String(item.professor_id) === String(professor.id) && Number(item.dia_semana) === day); return <button key={day} type="button" onClick={() => toggleFolga(professor.id, day)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${selected ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'}`}>{WEEK_DAYS[day - 1].slice(0, 3)}</button>; })}</div>)}</div>
-            <div><h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Indisponibilidades</h3>{currentConfig.professores.map((professor) => <div key={professor.id} className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><p className="mb-3 font-semibold text-slate-900 dark:text-white">{professor.nome}</p><div className="grid gap-3 md:grid-cols-5">{[1, 2, 3, 4, 5].map((day) => <div key={day} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900"><div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">{WEEK_DAYS[day - 1].slice(0, 3)}</div><div className="flex flex-wrap gap-1.5">{Array.from({ length: 9 }, (_, i) => i + 1).map((slot) => { const selected = currentConfig.indisponibilidades.some((item) => String(item.professor_id) === String(professor.id) && Number(item.dia_semana) === day && Number(item.aula_numero) === slot); return <button key={slot} type="button" onClick={() => toggleCell('indisponibilidades', [['professor_id', professor.id], ['dia_semana', day], ['aula_numero', slot]], 'ind')} className={`h-8 w-8 rounded-lg text-[10px] font-bold transition ${selected ? 'bg-orange-500 text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200'}`}>{slot}</button>; })}</div></div>)}</div></div>)}</div>
-            <div><h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Formação por área</h3>{currentConfig.areas.map((area) => <div key={area.id} className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><p className="mb-3 font-semibold text-slate-900 dark:text-white">{area.nome}</p><div className="grid gap-3 md:grid-cols-5">{[1, 2, 3, 4, 5].map((day) => <div key={day} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900"><div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">{WEEK_DAYS[day - 1].slice(0, 3)}</div><div className="flex flex-wrap gap-1.5">{Array.from({ length: 9 }, (_, i) => i + 1).map((slot) => { const selected = currentConfig.formacaoArea.some((item) => String(item.area_id) === String(area.id) && Number(item.dia_semana) === day && Number(item.aula_numero) === slot); return <button key={slot} type="button" onClick={() => toggleCell('formacaoArea', [['area_id', area.id], ['dia_semana', day], ['aula_numero', slot]], 'formacao')} className={`h-8 w-8 rounded-lg text-[10px] font-bold transition ${selected ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200'}`}>{slot}</button>; })}</div></div>)}</div></div>)}</div>
+            <div><h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Folgas</h3>{currentConfig.professores.map((professor) => <div key={professor.id} className="mb-2 flex flex-wrap items-center gap-2 border-b border-slate-100 py-2 last:border-0 dark:border-slate-800"><span className="w-40 text-sm font-medium text-slate-700 dark:text-slate-300">{professor.nome}</span>{[1, 2, 3, 4, 5].map((day) => { const selected = folgasMarcadas.has(chave(professor.id, day)); return <button key={day} type="button" onClick={() => toggleFolga(professor.id, day)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${selected ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'}`}>{WEEK_DAYS[day - 1].slice(0, 3)}</button>; })}</div>)}</div>
+            <div><h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Indisponibilidades</h3>{currentConfig.professores.map((professor) => <div key={professor.id} className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><p className="mb-3 font-semibold text-slate-900 dark:text-white">{professor.nome}</p><div className="grid gap-3 md:grid-cols-5">{[1, 2, 3, 4, 5].map((day) => <div key={day} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900"><div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">{WEEK_DAYS[day - 1].slice(0, 3)}</div><div className="flex flex-wrap gap-1.5">{Array.from({ length: 9 }, (_, i) => i + 1).map((slot) => { const selected = indisponiveis.has(chave(professor.id, day, slot)); return <button key={slot} type="button" onClick={() => toggleCell('indisponibilidades', [['professor_id', professor.id], ['dia_semana', day], ['aula_numero', slot]], 'ind')} className={`h-8 w-8 rounded-lg text-[10px] font-bold transition ${selected ? 'bg-orange-500 text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200'}`}>{slot}</button>; })}</div></div>)}</div></div>)}</div>
+            <div><h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Formação por área</h3>{currentConfig.areas.map((area) => <div key={area.id} className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><p className="mb-3 font-semibold text-slate-900 dark:text-white">{area.nome}</p><div className="grid gap-3 md:grid-cols-5">{[1, 2, 3, 4, 5].map((day) => <div key={day} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900"><div className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">{WEEK_DAYS[day - 1].slice(0, 3)}</div><div className="flex flex-wrap gap-1.5">{Array.from({ length: 9 }, (_, i) => i + 1).map((slot) => { const selected = formacoesMarcadas.has(chave(area.id, day, slot)); return <button key={slot} type="button" onClick={() => toggleCell('formacaoArea', [['area_id', area.id], ['dia_semana', day], ['aula_numero', slot]], 'formacao')} className={`h-8 w-8 rounded-lg text-[10px] font-bold transition ${selected ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200'}`}>{slot}</button>; })}</div></div>)}</div></div>)}</div>
           </div>
         )}
 
         {currentStep === 6 && (
           <div className="space-y-4">
-            {currentConfig.turmas.map((turmaId) => { const turma = byId(turmas, turmaId); return <div key={turmaId} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><div className="mb-2 font-semibold text-slate-900 dark:text-white">{turma?.nome || 'Turma'}</div><CustomSelect label="Professor PDT" value={currentConfig.pdt?.[turmaId] || ''} onChange={(value) => setCurrentConfig((prev) => ({ ...prev, pdt: { ...prev.pdt, [turmaId]: value } }))} options={pdtOptionsForTurma(turmaId)} placeholder="Selecione o PDT" /></div>; })}
+            {currentConfig.turmas.map((turmaId) => { const turma = turmasPorId.get(String(turmaId)); return <div key={turmaId} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><div className="mb-2 font-semibold text-slate-900 dark:text-white">{turma?.nome || 'Turma'}</div><CustomSelect label="Professor PDT" value={currentConfig.pdt?.[turmaId] || ''} onChange={(value) => setCurrentConfig((prev) => ({ ...prev, pdt: { ...prev.pdt, [turmaId]: value } }))} options={pdtOptionsForTurma(turmaId)} placeholder="Selecione o PDT" /></div>; })}
           </div>
         )}
 
@@ -1131,19 +935,19 @@ export const Horarios = () => {
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Configuração</span><p className="font-semibold text-slate-900 dark:text-white">{currentConfig.nome}</p><p className="text-sm text-slate-600 dark:text-slate-300">{schoolName}</p><p className="text-sm text-slate-600 dark:text-slate-300">{currentConfig.ano_letivo} · {currentConfig.semestre}º semestre</p></div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Turmas</span><p className="text-sm text-slate-700 dark:text-slate-300">{currentConfig.turmas.map((id) => byId(turmas, id)?.nome).filter(Boolean).join(', ') || 'Nenhuma'}</p></div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Turmas</span><p className="text-sm text-slate-700 dark:text-slate-300">{currentConfig.turmas.map((id) => turmasPorId.get(String(id))?.nome).filter(Boolean).join(', ') || 'Nenhuma'}</p></div>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Professores</span>{currentConfig.professores.map((professor) => <p key={professor.id} className="text-sm text-slate-700 dark:text-slate-300">{professor.nome} · {byId(currentConfig.areas, professor.area_id)?.nome || 'sem área'}</p>)}</div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Disciplinas</span>{currentConfig.disciplinas.map((discipline) => <p key={discipline.id} className="text-sm text-slate-700 dark:text-slate-300">{discipline.nome} · {byId(currentConfig.areas, discipline.area_id)?.nome || 'sem área'}</p>)}</div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Professores</span>{currentConfig.professores.map((professor) => <p key={professor.id} className="text-sm text-slate-700 dark:text-slate-300">{professor.nome} · {areasPorId.get(String(professor.area_id))?.nome || 'sem área'}</p>)}</div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Disciplinas</span>{currentConfig.disciplinas.map((discipline) => <p key={discipline.id} className="text-sm text-slate-700 dark:text-slate-300">{discipline.nome} · {areasPorId.get(String(discipline.area_id))?.nome || 'sem área'}</p>)}</div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Atribuições</span>{currentConfig.professorTurmas.map((link) => <p key={link.id} className="text-sm text-slate-700 dark:text-slate-300">{byId(currentConfig.professores, link.professor_id)?.nome || 'Professor'} · {byId(turmas, link.turma_id)?.nome || 'Turma'} · {byId(currentConfig.disciplinas, link.disciplina_id)?.nome || 'Disciplina'} · {link.aulas_semana} aulas/semana</p>)}</div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Atribuições</span>{currentConfig.professorTurmas.map((link) => <p key={link.id} className="text-sm text-slate-700 dark:text-slate-300">{professoresPorId.get(String(link.professor_id))?.nome || 'Professor'} · {turmasPorId.get(String(link.turma_id))?.nome || 'Turma'} · {disciplinasPorId.get(String(link.disciplina_id))?.nome || 'Disciplina'} · {link.aulas_semana} aulas/semana</p>)}</div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950"><span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Restrições</span><p className="text-sm text-slate-600 dark:text-slate-300">Folgas: {currentConfig.folgas.length} · Indisponibilidades: {currentConfig.indisponibilidades.length} · Formações: {currentConfig.formacaoArea.length}</p></div>
             {blockingProblems.length > 0 && <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"><h3 className="mb-2 font-semibold">Problemas encontrados</h3>{blockingProblems.map((problem, index) => <p key={index} className="text-sm">• {problem.mensagem}{problem.professor ? ` · ${problem.professor}` : ''}{problem.turma ? ` · ${problem.turma}` : ''}{problem.disciplina ? ` · ${problem.disciplina}` : ''}</p>)}</div>}
-            <div className="flex flex-wrap gap-3"><Button type="button" onClick={generate} disabled={saving || blockingProblems.length > 0}><FaCalendarAlt className="mr-2" /> Gerar horário</Button><Button type="button" variant="secondary" onClick={() => saveConfiguration(true)} disabled={saving}>{saving ? 'Salvando...' : 'Salvar configuração'}</Button>{generatedSchedule.schedule.length > 0 && <><Button type="button" variant="secondary" onClick={openPdfModal}><FaFilePdf className="mr-2" /> PDF</Button><Button type="button" variant="secondary" onClick={exportExcel}><FaFileExcel className="mr-2" /> Excel</Button></>}</div>
+            <div className="flex flex-wrap gap-3"><Button type="button" onClick={generate} disabled={saving || generating || blockingProblems.length > 0}>{generating ? <FaSpinner className="mr-2 animate-spin" /> : <FaCalendarAlt className="mr-2" />} {generating ? 'Gerando...' : 'Gerar horário'}</Button><Button type="button" variant="secondary" onClick={() => saveConfiguration(true)} disabled={saving}>{saving ? 'Salvando...' : 'Salvar configuração'}</Button>{generatedSchedule.schedule.length > 0 && <><Button type="button" variant="secondary" onClick={openPdfModal}><FaFilePdf className="mr-2" /> PDF</Button><Button type="button" variant="secondary" onClick={exportExcel}><FaFileExcel className="mr-2" /> Excel</Button></>}</div>
             {statusMessage && <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200">{statusMessage}</div>}
-            {generatedSchedule.schedule.length > 0 && currentConfig.turmas.map((turmaId) => { const turma = byId(turmas, turmaId); const aulas = generatedSchedule.grid[String(turmaId)] || []; return <div key={turmaId} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950"><div className="border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900"><h3 className="font-bold text-slate-900 dark:text-white">{turma?.nome || 'Turma'}</h3></div><div className="overflow-x-auto"><table className="min-w-full border-collapse text-sm"><thead><tr><th className="border-b border-slate-200 bg-slate-50 p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Aula / horário</th>{WEEK_DAYS.map((day) => <th key={day} className="border-b border-slate-200 bg-slate-50 p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">{day}</th>)}</tr></thead><tbody>{SLOT_DEFINITIONS.map((slot) => <tr key={slot.slot}><td className="border-b border-slate-100 p-3 font-semibold text-slate-700 dark:border-slate-800 dark:text-slate-300">{slot.label} · {slot.time}</td>{WEEK_DAYS.map((day) => { const aula = aulas.find((item) => item.dia === day && Number(item.slot) === slot.slot); return <td key={`${day}-${slot.slot}`} className="border-b border-slate-100 p-3 align-top dark:border-slate-800">{aula ? <div><div className="font-semibold text-slate-900 dark:text-white">{aula.disciplina}{aula.tipo === 'FC' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">FC</span>}</div><div className="text-xs text-slate-500 dark:text-slate-400">{aula.professor_nome}</div></div> : <span className="text-slate-400">—</span>}</td>; })}</tr>)}</tbody></table></div></div>; })}
-            {(gradeProblems.length > 0 || unscheduled.length > 0) && <div className="rounded-2xl border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100"><h3 className="mb-2 font-semibold">Conflitos / aulas não distribuídas</h3>{gradeProblems.map((item, index) => <p key={`g-${index}`} className="text-sm">• {item.professor || ''} · {item.turma || ''} · {item.disciplina || ''} — {item.mensagem}</p>)}{unscheduled.map((item, index) => <p key={`u-${index}`} className="text-sm">• {item.professor || ''} · {item.turma || ''} · {item.disciplina || ''} — solicitadas: {item.solicitadas}, distribuídas: {item.distribuidas}, motivo: {item.motivo || item.mensagem}</p>)}</div>}
+            {generatedSchedule.schedule.length > 0 && currentConfig.turmas.map((turmaId) => { const turma = turmasPorId.get(String(turmaId)); const aulas = aulasPorTurma.get(String(turmaId)); return <div key={turmaId} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950"><div className="border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900"><h3 className="font-bold text-slate-900 dark:text-white">{turma?.nome || 'Turma'}</h3></div><div className="overflow-x-auto"><table className="min-w-full border-collapse text-sm"><thead><tr><th className="border-b border-slate-200 bg-slate-50 p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Aula / horário</th>{WEEK_DAYS.map((day) => <th key={day} className="border-b border-slate-200 bg-slate-50 p-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">{day}</th>)}</tr></thead><tbody>{SLOT_DEFINITIONS.map((slot) => <tr key={slot.slot}><td className="border-b border-slate-100 p-3 font-semibold text-slate-700 dark:border-slate-800 dark:text-slate-300">{slot.label} · {slot.time}</td>{WEEK_DAYS.map((day) => { const aula = aulas?.get(chave(day, slot.slot)); return <td key={`${day}-${slot.slot}`} className="border-b border-slate-100 p-3 align-top dark:border-slate-800">{aula ? <div><div className="font-semibold text-slate-900 dark:text-white">{aula.disciplina}{aula.tipo === 'FC' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">FC</span>}</div><div className="text-xs text-slate-500 dark:text-slate-400">{aula.professor_nome}</div></div> : <span className="text-slate-400">—</span>}</td>; })}</tr>)}</tbody></table></div></div>; })}
+            {(gradeProblems.length > 0 || unscheduled.length > 0) && <div className="rounded-2xl border border-red-300 bg-red-50 p-4 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100"><h3 className="mb-2 font-semibold">Conflitos / aulas não distribuídas</h3>{gradeProblems.map((item, index) => <p key={`g-${index}`} className="text-sm">• {item.professor || ''} · {item.turma || ''} · {item.disciplina || ''} — {item.mensagem}</p>)}{unscheduled.map((item, index) => <p key={`u-${index}`} className="text-sm">• {item.professor || ''} · {item.turma || ''} · {item.disciplina || ''} — solicitadas: {item.solicitadas}, distribuídas: {item.distribuidas ?? item['distribuídas'] ?? 0}, motivo: {item.motivo || item.mensagem}</p>)}</div>}
           </div>
         )}
 

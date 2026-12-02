@@ -79,10 +79,14 @@ export const steps = [
   'Revisão e Geração',
 ];
 
-export const newId = (prefix) =>
-  typeof crypto !== 'undefined' && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+// Os ids viram uuid no banco, então o fallback também precisa ser um uuid v4.
+const uuidFallback = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+  const r = (Math.random() * 16) | 0;
+  return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+});
+
+export const newId = (_prefix) =>
+  typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : uuidFallback();
 
 export const normalize = (value) => (Array.isArray(value) ? value : []);
 
