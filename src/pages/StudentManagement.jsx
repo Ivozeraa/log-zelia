@@ -247,7 +247,7 @@ export const StudentManagement = () => {
         />
       ) : (
         <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-          <table className="min-w-full text-left text-sm">
+          <table className="min-w-full! text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
                 <th className="w-10 px-4 py-3"><input type="checkbox" className="h-4 w-4 accent-green-700" checked={todosVisiveisMarcados} onChange={alternarVisiveis} aria-label="Selecionar alunos desta página" /></th>

@@ -313,7 +313,7 @@ export const AdminEscolas = () => {
 
   return (
     <main className="mx-auto w-full max-w-5xl min-w-0 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-      <button onClick={() => navigate("/app/admin")} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"><FaArrowLeft /> Voltar</button>
+      <nav aria-label="Trilha" className="mb-5 flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400"><button type="button" onClick={() => navigate("/app/admin")} className="inline-flex items-center gap-2 hover:text-slate-900 dark:hover:text-white"><FaArrowLeft /> Administração</button><span aria-hidden="true">/</span><button type="button" onClick={() => navigate("/app/admin")} className="hover:text-slate-900 dark:hover:text-white">Escolas</button><span aria-hidden="true">/</span><span className="truncate text-slate-800 dark:text-slate-200">{school.nome}</span></nav>
       <div className="min-w-0"><PageTitle title={school.nome} subtitle={school.cidade || "Configuração da escola"} /></div>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900"><div className="flex items-center gap-3"><FaUsers className="text-slate-500" /><div><p className="text-sm text-slate-500 dark:text-slate-400">Usuários</p><p className="text-2xl font-bold text-slate-900 dark:text-white">{stats.usuarios}</p></div></div></div>

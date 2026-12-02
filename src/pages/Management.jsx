@@ -169,11 +169,11 @@ export const Management = () => {
         />
       ) : (
         <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-          <table className="min-w-full text-left text-sm">
+          <table className="min-w-full! text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400">
               <tr>
                 <th className="px-4 py-3 font-semibold">Pessoa</th>
-                <th className="px-4 py-3 font-semibold">Função</th>
+                <th className="hidden px-4 py-3 font-semibold sm:table-cell">Função</th>
                 {variasEscolas && <th className="px-4 py-3 font-semibold">Escola</th>}
                 <th className="hidden px-4 py-3 font-semibold md:table-cell">Desde</th>
                 <th className="px-4 py-3 text-right font-semibold">Ações</th>
@@ -188,8 +188,9 @@ export const Management = () => {
                     <td className="px-4 py-3">
                       <p className="font-semibold text-slate-900 dark:text-white">{u.nome}{u.id === user?.id && <span className="ml-2 text-xs font-normal text-slate-400">(você)</span>}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 sm:hidden"><Selo tom={p.tom}>{p.rotulo}</Selo>{u.pdt && Number(u.role_id) === PAPEL_PROFESSOR && <Selo tom="verde">PDT</Selo>}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="hidden px-4 py-3 sm:table-cell">
                       <div className="flex flex-wrap gap-1.5">
                         <Selo tom={p.tom}>{p.rotulo}</Selo>
                         {u.pdt && Number(u.role_id) === PAPEL_PROFESSOR && <Selo tom="verde">PDT</Selo>}
@@ -200,7 +201,7 @@ export const Management = () => {
                     <td className="px-4 py-3">
                       {gerenciavel ? (
                         <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => setJanela({ tipo: "editar", usuario: u })} aria-label={`Editar ${u.nome}`}><FaEdit /> Editar</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setJanela({ tipo: "editar", usuario: u })} aria-label={`Editar ${u.nome}`}><FaEdit /> <span className="hidden sm:inline">Editar</span></Button>
                           <Button size="icon-sm" variant="ghost" className={BOTAO_EXCLUIR} onClick={() => setJanela({ tipo: "excluir", usuario: u })} aria-label={`Excluir ${u.nome}`} title="Excluir"><FaTrash /></Button>
                         </div>
                       ) : (

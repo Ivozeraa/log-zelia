@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, useEffectEvent } from "react";
 import {
-  FaArrowLeft,
   FaBuilding,
   FaChevronDown,
   FaFilter,
@@ -9,9 +8,10 @@ import {
   FaSyncAlt,
   FaUser,
 } from "react-icons/fa";
-import { Link } from "react-router-dom";
 import { supabase } from "../utils/supabase";
-import { PageTitle } from "../components/ui/PageTitle";
+import { Button } from "../components/ui/Button";
+import { CabecalhoAdmin } from "../components/admin/CabecalhoAdmin";
+import { BOTAO_CONTORNO } from "../components/gestao/regras";
 import { notify } from "../utils/notify";
 
 const PAGE_SIZE = 100;
@@ -147,31 +147,17 @@ export const AdminAuditoria = () => {
   };
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-7xl overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/app/admin"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-        >
-          <FaArrowLeft /> Administração
-        </Link>
-        <button
-          type="button"
-          onClick={() => void load({ silent: true })}
-          disabled={refreshing}
-          className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-        >
-          <FaSyncAlt className={refreshing ? "animate-spin" : ""} />
-          {refreshing ? "Atualizando..." : "Atualizar"}
-        </button>
-      </div>
-
-      <PageTitle
-        title="Auditoria da plataforma"
-        subtitle="Consulte alterações administrativas registradas no LogView."
+    <div className="flex w-full min-w-0 flex-col gap-6 text-slate-900 dark:text-white">
+      <CabecalhoAdmin
+        subtitulo="Histórico das alterações administrativas: quem fez, o quê e quando."
+        acoes={(
+          <Button variant="secondary" className={BOTAO_CONTORNO} onClick={() => void load({ silent: true })} disabled={refreshing}>
+            <FaSyncAlt className={refreshing ? "animate-spin" : ""} /> {refreshing ? "Atualizando..." : "Atualizar"}
+          </Button>
+        )}
       />
 
-      <section className="mt-6 grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center gap-3">
             <div className="rounded-xl bg-slate-100 p-3 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><FaHistory /></div>
@@ -192,7 +178,7 @@ export const AdminAuditoria = () => {
         </div>
       </section>
 
-      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <div className="border-b border-slate-200 p-4 dark:border-slate-700">
           <div className="flex flex-col gap-2 lg:flex-row">
             <div className="relative min-w-0 flex-1">
@@ -278,6 +264,6 @@ export const AdminAuditoria = () => {
           <span>{hasMore ? "Existem registros adicionais; a paginação será adicionada conforme o volume crescer." : "Fim dos registros carregados."}</span>
         </div>
       </section>
-    </main>
+    </div>
   );
 };

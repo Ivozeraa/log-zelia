@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { SidebarOptions as So } from '../ui/SidebarOptions'
-import { FaHome, FaExclamationCircle, FaPaste, FaCog, FaWrench, FaCalendarAlt, FaBullhorn, FaKey, FaShieldAlt, FaHistory, FaTools, FaChevronDown, FaUserCheck, FaCamera, FaUserGraduate } from 'react-icons/fa'
+import { FaHome, FaExclamationCircle, FaPaste, FaCog, FaWrench, FaCalendarAlt, FaShieldAlt, FaHistory, FaChevronDown, FaUserCheck, FaCamera, FaUserGraduate } from 'react-icons/fa'
 import { useAuth } from '../../hooks/useAuth'
 import { SectionTitle } from '../ui/SectionTitle'
 import { useSchoolFeatures } from '../../hooks/useSchoolFeatures'
@@ -9,7 +9,6 @@ import { useSchoolFeatures } from '../../hooks/useSchoolFeatures'
 export const Sidebar = ({ open, setOpen }) => {
   const { user } = useAuth()
   const location = useLocation()
-  const [adminOpen, setAdminOpen] = useState(false)
   const [frequenciaOpen, setFrequenciaOpen] = useState(() => location.pathname.startsWith('/app/frequencia'))
 
   const handleClick = () => {
@@ -19,7 +18,6 @@ export const Sidebar = ({ open, setOpen }) => {
   }
 
   const canSeeManagement = [1, 2, 3].includes(user?.role_id)
-  const canManageAnnouncements = Number(user?.role_id) === 1
   const canAccessPlatformAdmin = Number(user?.role_id) === 1
   const isSecretaria = Number(user?.role_id) === 5
   const canSeeSchedules = [1, 2, 3].includes(Number(user?.role_id))
@@ -117,35 +115,7 @@ export const Sidebar = ({ open, setOpen }) => {
           )}
 
           {canAccessPlatformAdmin && (
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => setAdminOpen((current) => !current)}
-                className="w-full flex items-center gap-2 p-2 text-base leading-6 font-normal rounded-xl text-gray-700 hover:text-green-800 hover:bg-gray-50 dark:text-slate-400 dark:hover:text-green-700 dark:hover:bg-slate-900 transition-colors"
-                aria-expanded={adminOpen}
-              >
-                <FaShieldAlt />
-                <span className="flex-1 text-left text-base leading-6 font-normal">Administração</span>
-                <FaChevronDown
-                  className={`text-xs transition-transform duration-200 ${adminOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-
-              <div
-                className={`overflow-hidden transition-all duration-200 ${adminOpen ? 'max-h-60 opacity-100 mt-1' : 'max-h-0 opacity-0'}`}
-              >
-                <div className="ml-3 pl-3 border-l border-gray-200 dark:border-slate-700 space-y-1">
-                  <So to="/app/admin" icon={FaShieldAlt} text="Dashboard" onClick={handleClick} />
-                  <So to="/app/admin/usuarios" icon={FaKey} text="Usuários da plataforma" onClick={handleClick} />
-                  <So to="/app/admin/auditoria" icon={FaHistory} text="Auditoria" onClick={handleClick} />
-                  <So to="/app/admin/recursos" icon={FaTools} text="Recursos" onClick={handleClick} />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {canManageAnnouncements && (
-            <So to="/app/avisos" icon={FaBullhorn} text="Avisos" onClick={handleClick} />
+            <So to="/app/admin" end icon={FaShieldAlt} text="Administração" onClick={handleClick} ativoEm={['/app/admin', '/app/avisos', '/app/feedbacks']} />
           )}
 
           <So to="/app/suporte" icon={FaWrench} text="Suporte" onClick={handleClick} />

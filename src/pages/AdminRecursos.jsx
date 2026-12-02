@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState, useEffectEvent } from "react";
 import {
-  FaArrowLeft,
   FaCheckCircle,
   FaCog,
   FaLayerGroup,
   FaPlus,
   FaSave,
-  FaTimes,
   FaTools,
   FaToggleOn,
 } from "react-icons/fa";
-import { Link } from "react-router-dom";
 import { supabase } from "../utils/supabase";
-import { PageTitle } from "../components/ui/PageTitle";
+import { Button } from "../components/ui/Button";
+import { Modal } from "../components/ui/Modal";
+import { CabecalhoAdmin } from "../components/admin/CabecalhoAdmin";
 import { notify } from "../utils/notify";
 
 export const AdminRecursos = () => {
@@ -140,19 +139,13 @@ export const AdminRecursos = () => {
   };
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-7xl overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Link to="/app/admin" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">
-          <FaArrowLeft /> Administração
-        </Link>
-        <button type="button" onClick={openCreate} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">
-          <FaPlus /> Novo recurso
-        </button>
-      </div>
+    <div className="flex w-full min-w-0 flex-col gap-6 text-slate-900 dark:text-white">
+      <CabecalhoAdmin
+        subtitulo="Módulos da plataforma e em quais planos cada um vem habilitado."
+        acoes={<Button onClick={openCreate}><FaPlus /> Novo recurso</Button>}
+      />
 
-      <PageTitle title="Central de recursos" subtitle="Gerencie os módulos disponíveis na plataforma e visualize sua distribuição nos planos." />
-
-      <section className="mt-6 grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center gap-3"><FaTools className="text-green-600" /><div><p className="text-sm text-slate-500 dark:text-slate-400">Recursos</p><p className="text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : resources.length}</p></div></div>
         </div>
@@ -164,7 +157,7 @@ export const AdminRecursos = () => {
         </div>
       </section>
 
-      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {loading ? <div className="p-8 text-center text-sm text-slate-500">Carregando recursos...</div> : resources.map((resource) => (
             <div key={resource.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
@@ -192,25 +185,26 @@ export const AdminRecursos = () => {
       </section>
 
       {creating && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3 sm:p-5">
-          <form onSubmit={saveResource} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
-            <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-slate-900 dark:text-white">{editingId ? "Editar recurso" : "Novo recurso"}</h2><button type="button" onClick={() => setCreating(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><FaTimes /></button></div>
-            <div className="mt-5 space-y-4">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Chave
-                <input value={form.chave} disabled={Boolean(editingId)} onChange={(e) => setForm({ ...form, chave: e.target.value })} placeholder="ex.: chamados" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-mono text-sm outline-none focus:border-green-500 disabled:bg-slate-100 dark:border-slate-600 dark:bg-slate-950 dark:text-white dark:disabled:bg-slate-800" />
-              </label>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Nome
-                <input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Nome exibido" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 outline-none focus:border-green-500 dark:border-slate-600 dark:bg-slate-950 dark:text-white" />
-              </label>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Descrição
-                <textarea value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} rows={3} className="mt-1 w-full resize-none rounded-xl border border-slate-300 px-3 py-3 outline-none focus:border-green-500 dark:border-slate-600 dark:bg-slate-950 dark:text-white" />
-              </label>
-              <label className="flex items-center gap-3 text-sm font-medium text-slate-700 dark:text-slate-200"><input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} /> Recurso ativo</label>
+        <Modal isOpen onClose={() => savingId === null && setCreating(false)} title={editingId ? "Editar recurso" : "Novo recurso"}>
+          <form onSubmit={saveResource} className="flex flex-col gap-4">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Chave (identificador interno)
+              <input value={form.chave} disabled={Boolean(editingId)} onChange={(e) => setForm({ ...form, chave: e.target.value })} placeholder="ex.: chamados" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 font-mono text-sm outline-none focus:border-green-500 disabled:bg-slate-100 dark:border-slate-600 dark:bg-slate-950 dark:text-white dark:disabled:bg-slate-800" />
+              {editingId && <span className="mt-1 block text-xs text-slate-500">A chave não muda depois de criada, porque o sistema usa esse nome.</span>}
+            </label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Nome
+              <input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Nome exibido" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 outline-none focus:border-green-500 dark:border-slate-600 dark:bg-slate-950 dark:text-white" />
+            </label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Descrição
+              <textarea value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} rows={3} className="mt-1 w-full resize-none rounded-xl border border-slate-300 px-3 py-3 outline-none focus:border-green-500 dark:border-slate-600 dark:bg-slate-950 dark:text-white" />
+            </label>
+            <label className="flex items-center gap-3 text-sm font-medium text-slate-700 dark:text-slate-200"><input type="checkbox" className="h-4 w-4 accent-green-700" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} /> Recurso ativo</label>
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+              <Button type="button" variant="secondary" onClick={() => setCreating(false)} disabled={savingId !== null}>Cancelar</Button>
+              <Button type="submit" disabled={savingId !== null}><FaSave /> {savingId ? "Salvando..." : "Salvar recurso"}</Button>
             </div>
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" onClick={() => setCreating(false)} className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold dark:border-slate-600 dark:text-white">Cancelar</button><button disabled={savingId !== null} className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"><FaSave /> {savingId ? "Salvando..." : "Salvar recurso"}</button></div>
           </form>
-        </div>
+        </Modal>
       )}
-    </main>
+    </div>
   );
 };
