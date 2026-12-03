@@ -118,6 +118,7 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
   useEffect(() => {
     setMeta({
       nome: processo.nome, edital_numero: processo.edital_numero || "", status: processo.status,
+      edital_url: processo.edital_url || "", resultado_crede_url: processo.resultado_crede_url || "",
       inscricao_inicio: processo.inscricao_inicio || "", inscricao_fim: processo.inscricao_fim || "",
       descricao: processo.descricao || "", bairros: (regras.bairros_regiao || []).join("\n"),
       casas: regras.casas_decimais_exibicao,
@@ -144,9 +145,19 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
     try { await fn(); if (ok) notify.success(ok); await dados.reload(); } catch (e) { notify.error(e.message); } finally { setBusy(false); }
   };
 
-  const salvarMeta = () => run(async () => {
+  const salvarMeta = () => {
+    const links = [meta.edital_url.trim(), meta.resultado_crede_url.trim()];
+    if (links.some((l) => l && !/^https:\/\/\S+$/.test(l))) {
+      notify.error("Use um link que comece com https:// no edital e no resultado da CREDE.");
+      return;
+    }
+    return salvarMetaValidada(links);
+  };
+
+  const salvarMetaValidada = ([edital_url, resultado_crede_url]) => run(async () => {
     const atualizado = await atualizarProcesso(processo.id, {
       nome: meta.nome.trim(), edital_numero: meta.edital_numero.trim() || null, status: meta.status,
+      edital_url: edital_url || null, resultado_crede_url: resultado_crede_url || null,
       inscricao_inicio: meta.inscricao_inicio || null, inscricao_fim: meta.inscricao_fim || null,
       descricao: meta.descricao.trim() || null,
       regras: { ...regras, bairros_regiao: listaTexto(meta.bairros), casas_decimais_exibicao: Math.min(8, Math.max(2, Number(meta.casas) || 4)) },
@@ -197,6 +208,8 @@ export function ConfiguracaoSelecao({ dados, onProcessoExcluido, onProcessoAtual
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Field label="Nome" className="md:col-span-2"><Input value={meta.nome} onChange={(e) => setMeta({ ...meta, nome: e.target.value })} /></Field>
           <Field label="Edital nº"><Input value={meta.edital_numero} onChange={(e) => setMeta({ ...meta, edital_numero: e.target.value })} placeholder="04/2026" /></Field>
+          <Field label="Link do edital" className="md:col-span-2" hint='Aparece no botão "Ler o edital" do site da escola.'><Input aria-label="Link do edital" type="url" value={meta.edital_url} onChange={(e) => setMeta({ ...meta, edital_url: e.target.value })} placeholder="https://..." /></Field>
+          <Field label="Link do resultado da CREDE" hint="Aparece junto da lista pública do resultado."><Input aria-label="Link do resultado da CREDE" type="url" value={meta.resultado_crede_url} onChange={(e) => setMeta({ ...meta, resultado_crede_url: e.target.value })} placeholder="https://..." /></Field>
           <Field label="Situação do processo"><Select value={meta.status} onChange={(e) => setMeta({ ...meta, status: e.target.value })} options={Object.entries(STATUS_PROCESSO).map(([v, i]) => ({ value: v, label: i.label }))} /></Field>
           <Field label="Início das inscrições"><Input type="date" value={meta.inscricao_inicio} onChange={(e) => setMeta({ ...meta, inscricao_inicio: e.target.value })} /></Field>
           <Field label="Fim das inscrições"><Input type="date" value={meta.inscricao_fim} onChange={(e) => setMeta({ ...meta, inscricao_fim: e.target.value })} /></Field>

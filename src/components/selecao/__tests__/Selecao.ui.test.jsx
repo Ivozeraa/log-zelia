@@ -38,6 +38,7 @@ vi.mock("../../../services/selecaoService", async () => {
   return {
     ...real,
     listarProcessos: vi.fn(async () => [processo]),
+    atualizarProcesso: vi.fn(async (id, patch) => ({ ...processo, ...patch })),
     carregarEstrutura: vi.fn(async () => ({ processo, cursos, modalidades, vagas, tiposDocumento })),
     listarCandidatos: vi.fn(async () => candidatos),
     listarDocumentosDoProcesso: vi.fn(async () => documentos),
@@ -219,6 +220,22 @@ describe("página de Seleção", () => {
     await user.click(screen.getByText(/fora da disputa/));
     expect(screen.getByText(/Inscrição ainda em análise/)).toBeTruthy();
     expect(screen.getByText("Nenhuma versão salva.")).toBeTruthy();
+  });
+
+  it("configuração: links do edital e da CREDE só aceitam https", async () => {
+    const user = userEvent.setup();
+    const { notify } = await import("../../../utils/notify");
+    renderPagina("/app/selecao?aba=configuracao");
+    const edital = await screen.findByLabelText("Link do edital");
+    await user.type(edital, "http://x.gov.br/edital.pdf");
+    await user.click(screen.getAllByRole("button", { name: /Salvar/ })[0]);
+    expect(notify.error).toHaveBeenCalledWith("Use um link que comece com https:// no edital e no resultado da CREDE.");
+    expect(service.atualizarProcesso).not.toHaveBeenCalled();
+    await user.clear(edital);
+    await user.type(edital, "https://x.gov.br/edital.pdf");
+    await user.type(screen.getByLabelText("Link do resultado da CREDE"), "https://crede.gov.br/r.pdf");
+    await user.click(screen.getAllByRole("button", { name: /Salvar/ })[0]);
+    await waitFor(() => expect(service.atualizarProcesso).toHaveBeenCalledWith("p1", expect.objectContaining({ edital_url: "https://x.gov.br/edital.pdf", resultado_crede_url: "https://crede.gov.br/r.pdf" })));
   });
 
   it("configuração exibe vagas do Anexo I", async () => {
