@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FaBars, FaBolt, FaBuilding, FaClock, FaCode, FaDesktop, FaEnvelope, FaGraduationCap, FaMapMarkerAlt, FaPlus, FaStar, FaTimes, FaUsers } from "react-icons/fa";
+import { FaBars, FaBolt, FaBrain, FaChevronDown, FaClock, FaDesktop, FaEnvelope, FaGraduationCap, FaMapMarkerAlt, FaPlus, FaStar, FaStore, FaTimes, FaUsers } from "react-icons/fa";
 import selo from "../assets/images/logoSeducCE.png";
 import { LinkSite } from "./LinkSite";
 import { dataCurta, mapaEmbed, mapaRota, urlImagem } from "./util";
 
 const CONTAINER = "mx-auto w-full max-w-[1240px] px-6";
 const TITULO = "m-0 font-montserrat text-3xl font-black text-slate-900 md:text-[40px]";
-const ICONES_CURSO = { predio: FaBuilding, raio: FaBolt, cruz: FaPlus, codigo: FaCode };
+const ICONES_CURSO = { loja: FaStore, raio: FaBolt, cruz: FaPlus, ia: FaBrain };
 const CATEGORIAS = { aviso: ["Aviso", "bg-red-100 text-red-800"], noticia: ["Notícia", "bg-green-100 text-green-800"], evento: ["Eventos", "bg-blue-100 text-blue-800"], olimpiada: ["Olimpíada", "bg-amber-100 text-amber-800"], projeto: ["Projeto", "bg-violet-100 text-violet-800"] };
 const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 
@@ -104,18 +104,36 @@ export function Cursos({ config, vagas }) {
     <section id="cursos" className="border-y border-slate-200 bg-white">
       <div className={`${CONTAINER} py-20`}>
         <div className="site-rv mb-8 flex flex-wrap items-end justify-between gap-4"><h2 className={TITULO}>Cursos técnicos</h2>
-          <p className="m-0 max-w-md leading-relaxed text-slate-600">Três anos em tempo integral, com laboratórios e estágio no último ano.</p></div>
+          <p className="m-0 max-w-md leading-relaxed text-slate-600">Três anos em tempo integral, com aulas práticas em laboratório. {config.estagio}</p></div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {config.cursos.map((c) => {
             const Icone = ICONES_CURSO[c.icone] || FaGraduationCap;
             const qtd = vagasDe(c.nome);
             return (
               <article key={c.nome} className="site-card site-rv flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white">
-                <div className="flex h-20 items-end p-5 text-3xl text-white sm:h-32 sm:text-4xl" style={{ background: `linear-gradient(135deg,${c.cor},${c.corClara})` }}><Icone aria-hidden="true" /></div>
-                <div className="flex flex-1 flex-col gap-2 p-5">
+                <div className="flex h-20 items-end justify-between p-5 text-3xl text-white sm:h-32 sm:text-4xl" style={{ background: `linear-gradient(135deg,${c.cor},${c.corClara})` }}>
+                  <Icone aria-hidden="true" />
+                  {c.novo && <span className="rounded-full bg-white px-2.5 py-1 font-inter text-xs font-extrabold text-slate-900">Novo</span>}
+                </div>
+                <div className="flex flex-1 flex-col gap-3 p-5">
                   <h3 className="m-0 font-montserrat text-xl font-extrabold text-slate-900">{c.nome}</h3>
                   <p className="m-0 text-sm leading-relaxed text-slate-600">{c.descricao}</p>
-                  {qtd > 0 && <span className="mt-auto self-start rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">{qtd} vagas</span>}
+                  {qtd > 0 && <span className="self-start rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">{qtd} vagas</span>}
+                  {c.disciplinas?.length > 0 && (
+                    <details className="group mt-auto border-t border-slate-100 pt-3">
+                      <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-bold text-green-700 [&::-webkit-details-marker]:hidden">
+                        Disciplinas técnicas <FaChevronDown aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                      </summary>
+                      <div className="mt-3 flex flex-col gap-3">
+                        {c.disciplinas.map((g) => (
+                          <div key={g.titulo}>
+                            <p className="m-0 mb-1 text-xs font-bold text-slate-500">{g.titulo}</p>
+                            <ul className="m-0 list-disc pl-4 text-sm leading-relaxed text-slate-700">{g.itens.map((d) => <li key={d}>{d}</li>)}</ul>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                 </div>
               </article>
             );

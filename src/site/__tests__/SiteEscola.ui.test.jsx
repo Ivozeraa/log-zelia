@@ -78,6 +78,19 @@ describe("SiteEscola", () => {
     expect(within(outra).queryByRole("link", { name: "Ler o edital" })).toBeNull();
   });
 
+  it("mostra a oferta de 2027 com as disciplinas de cada curso", async () => {
+    rpc.mockResolvedValue({ data: dados, error: null });
+    abrir();
+    const cursos = await screen.findByRole("heading", { name: "Cursos técnicos" });
+    const secao = cursos.closest("section");
+    expect(within(secao).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Comércio", "Eletrotécnica", "Enfermagem", "Inteligência Artificial"]);
+    expect(within(secao).queryByText("Administração")).toBeNull();
+    expect(within(secao).getAllByText("Novo")).toHaveLength(2);
+    expect(within(secao).getByText("Gestão de Vendas e Marketing")).toBeTruthy();
+    expect(within(secao).getByText("Controlador Lógico Programável")).toBeTruthy();
+    expect(screen.getAllByText(/7h10 às 16h40/).length).toBeGreaterThan(0);
+  });
+
   it("escola desconhecida mostra site em construção", () => {
     abrir("/escola/naoexiste");
     expect(screen.getByText("Site em construção")).toBeTruthy();
