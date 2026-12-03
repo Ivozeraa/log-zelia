@@ -128,7 +128,8 @@ export function Cursos({ config, vagas }) {
 
 export function Noticias({ noticias, base }) {
   if (!noticias?.length) return null;
-  const [principal, ...outras] = noticias;
+  const principal = noticias.find((n) => n.destaque) || noticias[0];
+  const outras = noticias.filter((n) => n !== principal);
   const data = (iso) => new Date(iso).toLocaleDateString("pt-BR");
   const etiqueta = (cat) => CATEGORIAS[cat] || CATEGORIAS.noticia;
   const imagem = urlImagem(principal.imagem_path);

@@ -1,5 +1,7 @@
 import { supabasePublico } from "../utils/supabase";
 
+export const CATEGORIAS_NOTICIA = [["noticia", "Notícia"], ["aviso", "Aviso"], ["evento", "Evento"], ["olimpiada", "Olimpíada"], ["projeto", "Projeto"]];
+
 /** Âncora (#x), rota interna (/x, nunca //x) ou https:// — a mesma regra do banco. */
 export function linkValido(link) {
   return typeof link === "string" && /^(#\S*|\/|\/[^/\s]\S*|https:\/\/\S+)$/.test(link);
