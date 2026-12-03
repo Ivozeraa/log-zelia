@@ -13,17 +13,17 @@ const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "O
 
 const LINKS = [["#escola", "A escola"], ["#cursos", "Cursos"], ["#noticias", "Notícias"], ["#agenda", "Agenda"], ["#selecao", "Seleção"], ["#contato", "Contato"]];
 
-export function Cabecalho({ config }) {
+export function Cabecalho({ config, prefixo = "" }) {
   const [aberto, setAberto] = useState(false);
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className={`${CONTAINER} flex flex-wrap items-center gap-3 py-3 md:gap-6`}>
-        <a href="#inicio" className="flex min-w-0 items-center gap-3 text-slate-900 no-underline">
+        <a href={prefixo || "#inicio"} className="flex min-w-0 items-center gap-3 text-slate-900 no-underline">
           <img src={config.brasao} alt={`Brasão da ${config.nome}`} width="48" height="48" className="h-12 w-12 object-contain" />
           <span className="leading-tight"><b className="block font-montserrat text-[15px]">{config.nomeCurto}</b><span className="text-xs text-slate-600">{config.cidade}</span></span>
         </a>
         <nav aria-label="Principal" className="hidden flex-1 justify-center gap-5 text-sm font-semibold lg:flex">
-          {LINKS.map(([href, rotulo]) => <a key={href} href={href} className="text-slate-700 no-underline hover:text-green-700">{rotulo}</a>)}
+          {LINKS.map(([href, rotulo]) => <a key={href} href={`${prefixo}${href}`} className="text-slate-700 no-underline hover:text-green-700">{rotulo}</a>)}
         </nav>
         <span className="ml-auto flex gap-2 lg:ml-0">
           <Link to="/consultar-ocorrencias" className="hidden rounded-full border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-900 no-underline sm:inline-block">Portal do aluno</Link>
@@ -33,7 +33,7 @@ export function Cabecalho({ config }) {
         </span>
         {aberto && (
           <nav aria-label="Menu" className="flex w-full flex-col border-t border-slate-100 pt-2 lg:hidden">
-            {LINKS.map(([href, rotulo]) => <a key={href} href={href} onClick={() => setAberto(false)} className="rounded-lg px-2 py-3 font-semibold text-slate-800 no-underline">{rotulo}</a>)}
+            {LINKS.map(([href, rotulo]) => <a key={href} href={`${prefixo}${href}`} onClick={() => setAberto(false)} className="rounded-lg px-2 py-3 font-semibold text-slate-800 no-underline">{rotulo}</a>)}
             <Link to="/consultar-ocorrencias" className="rounded-lg px-2 py-3 font-semibold text-green-700 no-underline sm:hidden">Portal do aluno</Link>
             <Link to="/login" className="rounded-lg px-2 py-3 font-semibold text-green-700 no-underline sm:hidden">Área da equipe</Link>
           </nav>
@@ -268,7 +268,7 @@ export function Contato({ config }) {
   );
 }
 
-export function Rodape({ config }) {
+export function Rodape({ config, prefixo = "" }) {
   const c = config.contato;
   return (
     <footer className="bg-[#0b1f15] text-slate-300">
@@ -277,8 +277,8 @@ export function Rodape({ config }) {
           <span className="flex items-center gap-3"><img src={config.brasao} alt="" className="h-14 w-14 object-contain" /><b className="font-montserrat text-[17px] leading-snug text-white">{config.nome}</b></span>
           <span className="text-sm leading-relaxed">{c.enderecoCurto}<br />{c.email}</span>
         </div>
-        <RodapeColuna titulo="A escola" links={[["#escola", "Sobre a escola"], ["#cursos", "Cursos técnicos"], ["#agenda", "Agenda"], ["#contato", "Contato"]]} />
-        <RodapeColuna titulo="Acessos" links={[["/consultar-ocorrencias", "Portal do aluno"], ["/login", "Área da equipe"], ["#selecao", "Seleção"]]} />
+        <RodapeColuna titulo="A escola" links={[[`${prefixo}#escola`, "Sobre a escola"], [`${prefixo}#cursos`, "Cursos técnicos"], [`${prefixo}#agenda`, "Agenda"], [`${prefixo}#contato`, "Contato"]]} />
+        <RodapeColuna titulo="Acessos" links={[["/consultar-ocorrencias", "Portal do aluno"], ["/login", "Área da equipe"], [`${prefixo}#selecao`, "Seleção"]]} />
         <div className="min-w-0 flex-[1_1_200px]"><b className="mb-3.5 block text-white">Fale com a escola</b>
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm"><li>{c.email}</li>{c.telefone && <li>{c.telefone}</li>}{c.atendimento && <li>{c.atendimento}</li>}
             {c.instagram && <li><a href={`https://instagram.com/${c.instagram.replace(/^@/, "")}`} target="_blank" rel="noopener noreferrer" className="text-green-300">{c.instagram}</a></li>}</ul></div>

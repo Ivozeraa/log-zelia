@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import "./site.css";
 import { escolaPorSlug } from "./escolas";
-import { useSitePublico } from "./useSitePublico";
+import { useRpcPublica } from "./useRpcPublica";
 import { slidesPadrao, urlImagem } from "./util";
 import { Carrossel } from "./Carrossel";
 import { AcessoRapido, Agenda, Cabecalho, Contato, Cursos, Noticias, Rodape, Selecao, SobreEscola } from "./secoes";
@@ -21,8 +21,16 @@ export function SiteEmConstrucao() {
 export function SiteEscola() {
   const { slug } = useParams();
   const config = escolaPorSlug(slug);
-  const { dados } = useSitePublico(config?.escolaId);
+  const { dados } = useRpcPublica("site_publico", { p_escola_id: config?.escolaId }, Boolean(config));
   const base = slug ? `/escola/${slug}` : "";
+  const { hash } = useLocation();
+
+  // Vindo de outra página do site com #secao: rola até a seção depois de montar.
+  useEffect(() => {
+    if (!hash) return;
+    const alvo = document.getElementById(decodeURIComponent(hash.slice(1)));
+    alvo?.scrollIntoView();
+  }, [hash, dados]);
 
   useEffect(() => { if (config) document.title = config.nome; }, [config]);
 
