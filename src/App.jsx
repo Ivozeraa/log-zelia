@@ -12,7 +12,7 @@ const ToastProvider = lazy(() => import("./components/ui/ToastProvide").then((m)
 const LegalAndFeedback = lazy(() => import("./components/ui/LegalAndFeedback").then((m) => ({ default: m.LegalAndFeedback })));
 const AnnouncementPopup = lazy(() => import("./components/ui/AnnouncementPopup").then((m) => ({ default: m.AnnouncementPopup })));
 
-const Landing = lazy(() => import("./pages/Landing").then((module) => ({ default: module.Landing })));
+const SiteEscola = lazy(() => import("./site/SiteEscola").then((module) => ({ default: module.SiteEscola })));
 const StudentOccurrenceLookup = lazy(() => import("./pages/StudentOccurrenceLookup").then((module) => ({ default: module.StudentOccurrenceLookup })));
 const Home = lazy(() => import("./pages/Home").then((module) => ({ default: module.Home })));
 const Occurrences = lazy(() => import("./pages/Occurrences").then((module) => ({ default: module.Occurrences })));
@@ -67,7 +67,8 @@ function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<Suspense fallback={<PublicPageFallback />}><Landing /></Suspense>} />
+        <Route path="/" element={<Suspense fallback={<PublicPageFallback />}><SiteEscola /></Suspense>} />
+        <Route path="/escola/:slug" element={<Suspense fallback={<PublicPageFallback />}><SiteEscola /></Suspense>} />
         <Route path="/consultar-ocorrencias" element={<Suspense fallback={<PublicPageFallback />}><StudentOccurrenceLookup /></Suspense>} />
         <Route path="/login" element={<Login />} />
         <Route path="/app" element={<ProtectedAppRoutes />}>
