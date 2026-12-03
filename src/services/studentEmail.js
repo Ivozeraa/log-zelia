@@ -1,4 +1,4 @@
-import { supabase } from "../utils/supabase";
+import { supabasePublico as supabase } from "../utils/supabase";
 
 export async function studentEmailAction(action, payload = {}) {
   const { data, error } = await supabase.functions.invoke("student-email", {

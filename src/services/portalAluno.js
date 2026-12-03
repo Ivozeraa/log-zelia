@@ -1,6 +1,6 @@
 // Chamadas do Portal do aluno. O aluno não tem sessão do Supabase: cada
 // função confere matrícula e senha no servidor e devolve só os dados dele.
-import { supabase } from "../utils/supabase";
+import { supabasePublico as supabase } from "../utils/supabase";
 
 const lista = ({ data, error }) => {
   if (error) throw error;

@@ -4,36 +4,11 @@ import { FaBell, FaBullhorn, FaTimes, FaRocket, FaSyncAlt } from "react-icons/fa
 import { useLocation } from "react-router-dom";
 import { supabase } from "../../utils/supabase";
 import { useAuth } from "../../hooks/useAuth";
+import { sanitizeRichText } from "../../utils/richText";
 
 const SEEN_PREFIX = "logview_announcement_seen_v1";
 const icons = { aviso: FaBell, novidade: FaRocket, atualizacao: FaSyncAlt };
 const labels = { aviso: "Aviso", novidade: "Novidade", atualizacao: "Atualização" };
-const ALLOWED_TAGS = new Set(["B", "STRONG", "I", "EM", "U", "BR", "P", "UL", "OL", "LI"]);
-
-const sanitizeRichText = (value) => {
-  if (!value || typeof document === "undefined") return value || "";
-  const doc = new DOMParser().parseFromString(value, "text/html");
-  const sanitizeNode = (node) => {
-    if (node.nodeType === Node.TEXT_NODE) return;
-    if (node.nodeType !== Node.ELEMENT_NODE) {
-      node.remove();
-      return;
-    }
-    if (!ALLOWED_TAGS.has(node.tagName)) {
-      const parent = node.parentNode;
-      if (parent) {
-        while (node.firstChild) parent.insertBefore(node.firstChild, node);
-        node.remove();
-      }
-      return;
-    }
-    Array.from(node.attributes).forEach((attribute) => node.removeAttribute(attribute.name));
-    Array.from(node.childNodes).forEach(sanitizeNode);
-  };
-  Array.from(doc.body.childNodes).forEach(sanitizeNode);
-  return doc.body.innerHTML;
-};
-
 export function AnnouncementPopup() {
   const { user, loading } = useAuth();
   const location = useLocation();

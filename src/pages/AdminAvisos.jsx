@@ -5,6 +5,7 @@ import { Button } from "../components/ui/Button";
 import { CabecalhoAdmin } from "../components/admin/CabecalhoAdmin";
 import { supabase } from "../utils/supabase";
 import { notify } from "../utils/notify";
+import { sanitizeRichText } from "../utils/richText";
 
 const TYPES = [
   { value: "aviso", label: "Aviso" },
@@ -16,31 +17,6 @@ const emptyForm = { titulo: "", conteudo: "", tipo: "aviso", publicado: true, in
 
 const toInputDateTime = (value) => value ? new Date(value).toISOString().slice(0, 16) : "";
 const fromInputDateTime = (value) => value ? new Date(value).toISOString() : null;
-
-const ALLOWED_TAGS = new Set(["B", "STRONG", "I", "EM", "U", "BR", "P", "UL", "OL", "LI"]);
-const sanitizeRichText = (value) => {
-  if (!value || typeof document === "undefined") return value || "";
-  const doc = new DOMParser().parseFromString(value, "text/html");
-  const sanitizeNode = (node) => {
-    if (node.nodeType === Node.TEXT_NODE) return;
-    if (node.nodeType !== Node.ELEMENT_NODE) {
-      node.remove();
-      return;
-    }
-    if (!ALLOWED_TAGS.has(node.tagName)) {
-      const parent = node.parentNode;
-      if (parent) {
-        while (node.firstChild) parent.insertBefore(node.firstChild, node);
-        node.remove();
-      }
-      return;
-    }
-    Array.from(node.attributes).forEach((attribute) => node.removeAttribute(attribute.name));
-    Array.from(node.childNodes).forEach(sanitizeNode);
-  };
-  Array.from(doc.body.childNodes).forEach(sanitizeNode);
-  return doc.body.innerHTML;
-};
 
 const richTextToPlainText = (html) => {
   if (!html || typeof document === "undefined") return html || "";

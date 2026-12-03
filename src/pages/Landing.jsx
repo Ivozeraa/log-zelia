@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { FaArrowRight, FaBell, FaCalendarAlt, FaCheckCircle, FaClipboardList, FaFileAlt, FaGraduationCap, FaPaperPlane, FaStar, FaUsers } from "react-icons/fa";
 import logo from "../assets/images/logo.png";
 import { PublicThemeToggle } from "../components/ui/PublicThemeToggle";
-import { supabase } from "../utils/supabase";
+import { supabase, supabasePublico } from "../utils/supabase";
 
 const features = [
   [FaUsers, "Gestão de alunos", "Cadastre alunos, organize por turma e escola, filtre registros e mantenha os cadastros em ordem."],
@@ -103,7 +103,7 @@ export const Landing = () => {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    supabase.rpc("listar_feedbacks_publicos").then(({ data }) => setFeedbacks(data || []));
+    supabasePublico.rpc("listar_feedbacks_publicos").then(({ data }) => setFeedbacks(data || []));
   }, []);
 
   const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));

@@ -63,3 +63,13 @@ if (!window[globalKey]) {
 }
 
 export const supabase = window[globalKey];
+
+// Páginas públicas (portal do aluno, landing): sem sessão. Assim um login de
+// servidor expirado no mesmo navegador não faz as consultas do aluno darem 401.
+if (!window[`${globalKey}publico`]) {
+  window[`${globalKey}publico`] = createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "logzelia-publico" },
+  });
+}
+
+export const supabasePublico = window[`${globalKey}publico`];

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { FaArrowLeft, FaCalendarAlt, FaCheckCircle, FaEye, FaEyeSlash, FaExclamationTriangle, FaGraduationCap, FaSearch, FaUserTie } from "react-icons/fa";
-import { supabase } from "../utils/supabase";
+import { supabasePublico as supabase } from "../utils/supabase";
 import "../utils/studentPortal.css";
 import { PublicThemeToggle } from "../components/ui/PublicThemeToggle";
 import { StudentDashboard } from "./StudentDashboard";

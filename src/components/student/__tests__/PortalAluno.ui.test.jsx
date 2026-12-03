@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("../../../utils/supabase", () => ({ supabase: {} }));
+vi.mock("../../../utils/supabase", () => ({ supabase: {}, supabasePublico: {} }));
 vi.mock("../../../hooks/useAuth", () => ({ useAuth: () => ({ user: null }) }));
 const { StudentDashboard } = await import("../../../pages/StudentDashboard");
 const { agruparFrequencia, montarGradeAluno } = await import("../../../services/portalAluno");
