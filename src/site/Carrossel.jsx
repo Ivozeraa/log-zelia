@@ -10,7 +10,8 @@ const TEMAS = {
 
 const calmo = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
-/** Carrossel de tela inteira. slides: [{id, chapeu, titulo, texto, botao_rotulo, botao_link, imagem, tema}] */
+/** Carrossel de tela inteira. slides: [{id, chapeu, titulo, texto, botao_rotulo, botao_link, imagem, tema}]
+ * Imagens ideais: 1920 × 640, com o assunto à direita (o texto fica à esquerda; no celular aparece o centro-direita). */
 export function Carrossel({ slides, intervalo = 6000 }) {
   const total = slides.length;
   const [atual, setAtual] = useState(0);
@@ -31,7 +32,7 @@ export function Carrossel({ slides, intervalo = 6000 }) {
         const ativo = k === i;
         return (
           <div key={s.id} role="group" aria-roledescription="slide" aria-label={`${k + 1} de ${total}`} aria-hidden={String(!ativo)}
-            className="site-slide absolute inset-0 flex items-center bg-cover bg-center"
+            className="site-slide absolute inset-0 flex items-center bg-cover bg-[position:70%_center]"
             style={{ opacity: ativo ? 1 : 0, transform: ativo ? "none" : "scale(1.04)", pointerEvents: ativo ? "auto" : "none",
               backgroundImage: s.imagem ? `${tema.veu},url(${s.imagem})` : tema.fundo }}>
             <div className="mx-auto w-full max-w-[1240px] px-6 pb-24">

@@ -60,7 +60,7 @@ export function CampoImagem({ caminho, arquivo, onArquivo, onRemover }) {
           )}
         </div>
       </div>
-      <span className="text-xs text-slate-500 dark:text-slate-400">A foto é reduzida automaticamente antes de ir para o site.</span>
+      <span className="text-xs text-slate-500 dark:text-slate-400">A foto é reduzida automaticamente antes de ir para o site. Para slides, use 1920 × 640 com o assunto à direita.</span>
     </div>
   );
 }
