@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
-  FaArrowRight, FaBolt, FaBrain, FaBullhorn, FaCalendarAlt, FaChevronDown, FaClock, FaDesktop, FaEnvelope, FaGraduationCap,
-  FaHome, FaInstagram, FaMapMarkerAlt, FaPlus, FaSchool, FaStar, FaStore, FaUsers,
+  FaArrowRight, FaBullhorn, FaCalendarAlt, FaClock, FaDesktop, FaEnvelope, FaGraduationCap,
+  FaHome, FaInstagram, FaMapMarkerAlt, FaSchool, FaStar, FaUsers,
 } from "react-icons/fa";
 import selo from "../assets/images/logoSeducCE.png";
 import { PublicThemeToggle } from "../components/ui/PublicThemeToggle";
 import { LinkSite } from "./LinkSite";
 import { Contador } from "./Contador";
+import { vagasDoCurso } from "./cursos";
+import { IconeCurso } from "./IconeCurso";
 import { dataCurta, mapaEmbed, mapaRota, urlImagem } from "./util";
 
 const CONTAINER = "mx-auto w-full max-w-[1240px] px-5 sm:px-6";
@@ -16,7 +18,6 @@ const SECAO = "py-14 sm:py-20";
 const TITULO = "m-0 font-montserrat text-[28px] font-black leading-tight text-slate-900 sm:text-4xl md:text-[40px] dark:text-white";
 const TEXTO = "text-slate-600 dark:text-slate-300";
 const CARTAO = "border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900";
-const ICONES_CURSO = { loja: FaStore, raio: FaBolt, cruz: FaPlus, ia: FaBrain };
 const CATEGORIAS = {
   aviso: ["Aviso", "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300"],
   noticia: ["Notícia", "bg-green-100 text-green-800 dark:bg-green-950/60 dark:text-green-300"],
@@ -164,50 +165,38 @@ export function SobreEscola({ config, numeros }) {
   );
 }
 
-export function Cursos({ config, vagas }) {
-  const vagasDe = (nome) => vagas?.find((v) => v.curso.localeCompare(nome, "pt-BR", { sensitivity: "base" }) === 0)?.quantidade;
+export function Cursos({ config, vagas, base = "" }) {
   return (
     <section id="cursos" className="border-y border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/40">
       <div className={`${CONTAINER} ${SECAO}`}>
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3 sm:mb-8 sm:gap-4">
           <h2 className={`site-rv ${TITULO}`}>Cursos técnicos</h2>
-          <p className={`site-rv m-0 max-w-md text-[15px] leading-relaxed sm:text-base ${TEXTO}`} style={atraso(1)}>Três anos em tempo integral, com aulas práticas em laboratório. {config.estagio}</p>
+          <p className={`site-rv m-0 max-w-md text-[15px] leading-relaxed sm:text-base ${TEXTO}`} style={atraso(1)}>Três anos em tempo integral, integrados ao ensino médio, com aulas práticas em laboratório e estágio no 3º ano.</p>
         </div>
-        <div className="site-trilho -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           {config.cursos.map((c, k) => {
-            const Icone = ICONES_CURSO[c.icone] || FaGraduationCap;
-            const qtd = vagasDe(c.nome);
+            const qtd = vagasDoCurso(vagas, c.nome);
             return (
-              <article key={c.nome} className={`site-card site-rv flex w-[80vw] max-w-[340px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl sm:w-auto sm:max-w-none ${CARTAO}`} style={atraso(k)}>
-                <div className="flex h-24 items-end justify-between p-5 text-3xl text-white sm:h-32 sm:text-4xl" style={{ background: `linear-gradient(135deg,${c.cor},${c.corClara})` }}>
-                  <Icone aria-hidden="true" />
-                  {c.novo && <span className="rounded-full bg-white px-2.5 py-1 font-inter text-xs font-extrabold text-[#0f172a]">Novo</span>}
-                </div>
-                <div className="flex flex-1 flex-col gap-3 p-5">
-                  <h3 className="m-0 font-montserrat text-xl font-extrabold text-slate-900 dark:text-white">{c.nome}</h3>
-                  <p className={`m-0 text-sm leading-relaxed ${TEXTO}`}>{c.descricao}</p>
-                  {qtd > 0 && <span className="self-start rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800 dark:bg-green-950 dark:text-green-300">{qtd} vagas</span>}
-                  {c.disciplinas?.length > 0 && (
-                    <details className="group mt-auto border-t border-slate-100 pt-3 dark:border-slate-800">
-                      <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-bold text-green-700 dark:text-green-400 [&::-webkit-details-marker]:hidden">
-                        Disciplinas técnicas <FaChevronDown aria-hidden="true" className="transition-transform group-open:rotate-180" />
-                      </summary>
-                      <div className="mt-3 flex flex-col gap-3">
-                        {c.disciplinas.map((g) => (
-                          <div key={g.titulo}>
-                            <p className="m-0 mb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{g.titulo}</p>
-                            <ul className="m-0 list-disc pl-4 text-sm leading-relaxed text-slate-700 dark:text-slate-300">{g.itens.map((d) => <li key={d}>{d}</li>)}</ul>
-                          </div>
-                        ))}
-                      </div>
-                    </details>
-                  )}
-                </div>
-              </article>
+              <li key={c.slug} className="site-rv" style={atraso(k)}>
+                <Link to={`${base}/cursos/${c.slug}`} className={`site-card group flex h-full items-center gap-4 overflow-hidden rounded-[20px] p-3 no-underline sm:flex-col sm:items-stretch sm:gap-0 sm:rounded-3xl sm:p-0 ${CARTAO}`}>
+                  <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-2xl text-white sm:h-32 sm:w-auto sm:items-end sm:justify-between sm:rounded-none sm:p-5 sm:text-4xl" style={{ background: `linear-gradient(135deg,${c.cor},${c.corClara})` }}>
+                    <IconeCurso curso={c} />
+                    {c.novo && <span className="hidden rounded-full bg-white px-2.5 py-1 font-inter text-xs font-extrabold text-[#0f172a] sm:inline">Novo</span>}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-2.5 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="m-0 font-montserrat text-[17px] font-extrabold text-slate-900 sm:text-xl dark:text-white">{c.nome}</h3>
+                      {c.novo && <span aria-hidden="true" className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-extrabold text-green-800 sm:hidden dark:bg-green-950 dark:text-green-300">Novo</span>}
+                    </div>
+                    <span className={`hidden text-sm leading-relaxed sm:line-clamp-3 ${TEXTO}`}>{c.descricao}</span>
+                    {qtd > 0 && <span className="self-start rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800 dark:bg-green-950 dark:text-green-300">{qtd} vagas</span>}
+                    <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-bold text-green-700 dark:text-green-400">Conhecer o curso <FaArrowRight aria-hidden="true" className="text-xs transition-transform group-hover:translate-x-1" /></span>
+                  </div>
+                </Link>
+              </li>
             );
           })}
-        </div>
-        <p className={`m-0 mt-3 text-center text-xs sm:hidden ${TEXTO}`}>Arraste para ver os outros cursos</p>
+        </ul>
       </div>
     </section>
   );

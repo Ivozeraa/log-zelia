@@ -54,7 +54,7 @@ export function SiteEscola() {
         <Carrossel slides={slides} />
         <AcessoRapido />
         <SobreEscola config={config} numeros={dados?.numeros} />
-        <Cursos config={config} vagas={dados?.selecao?.vagas} />
+        <Cursos config={config} vagas={dados?.selecao?.vagas} base={base} />
         <Noticias noticias={dados?.noticias} base={base} />
         <Agenda agenda={dados?.agenda} />
         <Selecao selecao={dados?.selecao} base={base} />

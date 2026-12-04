@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
@@ -13,6 +13,7 @@ vi.mock("../../utils/supabase", () => ({
 import { PaginaNoticias } from "../PaginaNoticias";
 import { PaginaNoticia } from "../PaginaNoticia";
 import { PaginaSelecao } from "../PaginaSelecao";
+import { PaginaCurso } from "../PaginaCurso";
 
 const abrir = (rota) => render(
   <MemoryRouter initialEntries={[rota]}>
@@ -20,11 +21,12 @@ const abrir = (rota) => render(
       <Route path="/noticias" element={<PaginaNoticias />} />
       <Route path="/noticias/:id" element={<PaginaNoticia />} />
       <Route path="/selecao" element={<PaginaSelecao />} />
+      <Route path="/cursos/:curso" element={<PaginaCurso />} />
     </Routes>
   </MemoryRouter>,
 );
 
-beforeEach(() => rpc.mockReset());
+beforeEach(() => { rpc.mockReset(); window.scrollTo = vi.fn(); });
 afterEach(cleanup);
 
 describe("páginas públicas", () => {
@@ -73,5 +75,23 @@ describe("páginas públicas", () => {
     await user.type(screen.getByLabelText("Buscar pelo nome"), "beto");
     expect(screen.getByText("Beto Lima")).toBeTruthy();
     expect(screen.queryByText("Caio Reis")).toBeNull();
+  });
+  it("página do curso mostra disciplinas, vagas, edital e os outros cursos", async () => {
+    rpc.mockResolvedValue({ data: { selecao: { edital_url: "https://x.gov.br/edital.pdf", vagas: [{ curso: "comércio", quantidade: 45 }] } }, error: null });
+    abrir("/cursos/comercio");
+    expect(screen.getByRole("heading", { level: 1, name: "Comércio" })).toBeTruthy();
+    expect(screen.getByText("Gestão de Vendas e Marketing")).toBeTruthy();
+    expect(await screen.findByText("45 por ano")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ler o edital" }).getAttribute("href")).toBe("https://x.gov.br/edital.pdf");
+    const outros = screen.getByRole("navigation", { name: "Outros cursos" });
+    expect(within(outros).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/cursos/eletrotecnica", "/cursos/enfermagem", "/cursos/inteligencia-artificial"]);
+    expect(document.title).toContain("Comércio");
+  });
+
+  it("curso inexistente mostra aviso com link para os cursos", () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    abrir("/cursos/administracao");
+    expect(screen.getByRole("heading", { name: "Curso não encontrado" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver os cursos" }).getAttribute("href")).toBe("/#cursos");
   });
 });

@@ -15,6 +15,7 @@ const AnnouncementPopup = lazy(() => import("./components/ui/AnnouncementPopup")
 const SiteEscola = lazy(() => import("./site/SiteEscola").then((module) => ({ default: module.SiteEscola })));
 const PaginaNoticias = lazy(() => import("./site/PaginaNoticias").then((module) => ({ default: module.PaginaNoticias })));
 const PaginaNoticia = lazy(() => import("./site/PaginaNoticia").then((module) => ({ default: module.PaginaNoticia })));
+const PaginaCurso = lazy(() => import("./site/PaginaCurso").then((module) => ({ default: module.PaginaCurso })));
 const PaginaSelecao = lazy(() => import("./site/PaginaSelecao").then((module) => ({ default: module.PaginaSelecao })));
 const StudentOccurrenceLookup = lazy(() => import("./pages/StudentOccurrenceLookup").then((module) => ({ default: module.StudentOccurrenceLookup })));
 const Home = lazy(() => import("./pages/Home").then((module) => ({ default: module.Home })));
@@ -75,9 +76,11 @@ function App() {
         <Route path="/escola/:slug" element={<Suspense fallback={<PublicPageFallback />}><SiteEscola /></Suspense>} />
         <Route path="/noticias" element={<Suspense fallback={<PublicPageFallback />}><PaginaNoticias /></Suspense>} />
         <Route path="/noticias/:id" element={<Suspense fallback={<PublicPageFallback />}><PaginaNoticia /></Suspense>} />
+        <Route path="/cursos/:curso" element={<Suspense fallback={<PublicPageFallback />}><PaginaCurso /></Suspense>} />
         <Route path="/selecao" element={<Suspense fallback={<PublicPageFallback />}><PaginaSelecao /></Suspense>} />
         <Route path="/escola/:slug/noticias" element={<Suspense fallback={<PublicPageFallback />}><PaginaNoticias /></Suspense>} />
         <Route path="/escola/:slug/noticias/:id" element={<Suspense fallback={<PublicPageFallback />}><PaginaNoticia /></Suspense>} />
+        <Route path="/escola/:slug/cursos/:curso" element={<Suspense fallback={<PublicPageFallback />}><PaginaCurso /></Suspense>} />
         <Route path="/escola/:slug/selecao" element={<Suspense fallback={<PublicPageFallback />}><PaginaSelecao /></Suspense>} />
         <Route path="/consultar-ocorrencias" element={<Suspense fallback={<PublicPageFallback />}><StudentOccurrenceLookup /></Suspense>} />
         <Route path="/login" element={<Login />} />

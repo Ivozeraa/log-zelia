@@ -25,7 +25,7 @@ const zelia = {
   // SEDUC das EEEP (Parecer CEE 034/2024); IA conforme a matriz em uso nas EEEP que já ofertam o curso.
   cursos: [
     {
-      nome: "Comércio", icone: "loja", cor: "#15803d", corClara: "#22c55e", novo: true,
+      nome: "Comércio", slug: "comercio", icone: "loja", cor: "#15803d", corClara: "#22c55e", novo: true,
       descricao: "Forma profissionais para vendas, atendimento, compras e estoques, marketing e gestão de pequenos negócios, ligados ao comércio de Milagres e da região.",
       disciplinas: [
         { titulo: "Gestão e negócios", itens: ["Introdução ao Curso Técnico e Ética Profissional", "Economia e Mercados", "Planejamento Empresarial", "Gestão de Qualidade e Processos", "Gestão de Pessoas", "Direito Empresarial"] },
@@ -34,7 +34,7 @@ const zelia = {
       ],
     },
     {
-      nome: "Eletrotécnica", icone: "raio", cor: "#ca8a04", corClara: "#facc15",
+      nome: "Eletrotécnica", slug: "eletrotecnica", icone: "raio", cor: "#ca8a04", corClara: "#facc15",
       descricao: "Forma profissionais para instalações elétricas, automação industrial e manutenção de sistemas elétricos, com aulas práticas em laboratório e preparo para cursos superiores como Engenharia Elétrica.",
       disciplinas: [
         { titulo: "1º ano", itens: ["Desenho Técnico", "Higiene e Segurança no Trabalho", "Introdução ao Curso e Ética Profissional", "Gestão de Qualidade"] },
@@ -43,7 +43,7 @@ const zelia = {
       ],
     },
     {
-      nome: "Enfermagem", icone: "cruz", cor: "#b91c1c", corClara: "#f87171",
+      nome: "Enfermagem", slug: "enfermagem", icone: "cruz", cor: "#b91c1c", corClara: "#f87171",
       descricao: "Formação sólida e prática em saúde, dos cuidados básicos à assistência hospitalar: administração de medicamentos, primeiros socorros, suporte a pacientes, ética profissional e trabalho em equipe.",
       disciplinas: [
         { titulo: "1º ano", itens: ["Anatomia e Fisiologia", "Ética e Legislação em Enfermagem", "Primeiros Socorros", "Noções de Farmacologia"] },
@@ -52,7 +52,7 @@ const zelia = {
       ],
     },
     {
-      nome: "Inteligência Artificial", icone: "ia", cor: "#1d4ed8", corClara: "#60a5fa", novo: true,
+      nome: "Inteligência Artificial", slug: "inteligencia-artificial", icone: "ia", cor: "#1d4ed8", corClara: "#60a5fa", novo: true,
       descricao: "Ensina a criar tecnologia, não só a usar: programação, dados, aprendizado de máquina, IA generativa e automação, com projetos práticos e uso ético e responsável da IA.",
       disciplinas: [
         { titulo: "1º ano", itens: ["Lógica de Programação", "Introdução à Inteligência Artificial", "IA Generativa e Prompts", "Banco de Dados", "Arquitetura e Manutenção de Computadores", "Ética e Legislação em IA"] },
