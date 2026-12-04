@@ -1,13 +1,13 @@
-import { useMemo } from "react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
+import { lazy, Suspense, useMemo } from "react";
 import { FaUsers, FaCheckCircle, FaClock, FaExclamationTriangle, FaChair, FaUserCheck, FaGavel } from "react-icons/fa";
 import { Badge, ProgressBar, Section, StatCard } from "./ui";
 import { formatarData } from "../../utils/selecao/regras";
 import { STATUS_PROCESSO } from "./statusProcesso";
 import { temCorrelacaoPendente } from "../../utils/selecao/filtros";
 
-const CORES = { PCD: "#7c3aed", BAIRRO_PUB: "#0284c7", BAIRRO_PRIV: "#d97706", AMPLA_PRIV: "#ea580c", AMPLA_PUB: "#15803d" };
-const CORES_EXTRA = ["#0f766e", "#be123c", "#4338ca", "#a16207"];
+const GraficoCursos = lazy(() => import("./GraficosPainel").then((m) => ({ default: m.GraficoCursos })));
+const GraficoPorDia = lazy(() => import("./GraficosPainel").then((m) => ({ default: m.GraficoPorDia })));
+const CarregandoGrafico = () => <div className="h-full animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" aria-hidden="true" />;
 
 export function PainelSelecao({ dados, irParaCandidatos }) {
   const { estrutura, candidatos, documentacao, previa } = dados;
@@ -131,30 +131,13 @@ export function PainelSelecao({ dados, irParaCandidatos }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Section title="Candidatos por curso e modalidade">
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={graficoCursos} margin={{ left: -20, right: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="curso" tick={{ fontSize: 11 }} interval={0} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                {modalidades.map((m, i) => <Bar key={m.codigo} dataKey={m.codigo} name={m.nome} stackId="a" fill={CORES[m.codigo] || CORES_EXTRA[i % CORES_EXTRA.length]} />)}
-              </BarChart>
-            </ResponsiveContainer>
+            <Suspense fallback={<CarregandoGrafico />}><GraficoCursos dados={graficoCursos} modalidades={modalidades} /></Suspense>
           </div>
         </Section>
         <Section title="Documentações recebidas por dia">
           <div className="h-72">
             {porDia.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={porDia} margin={{ left: -20, right: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="dia" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="total" name="Inscrições" fill="#15803d" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<CarregandoGrafico />}><GraficoPorDia dados={porDia} /></Suspense>
             ) : <p className="pt-20 text-center text-sm text-slate-500">Sem inscrições ainda.</p>}
           </div>
         </Section>

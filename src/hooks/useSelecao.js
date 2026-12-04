@@ -1,30 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  carregarEstrutura,
-  listarCandidatos,
+  carregarProcessoCompleto,
   listarDocumentosDoProcesso,
   listarProcessos,
   listarSnapshots,
-  listarEscolasOrigem,
   calcularClassificacao,
 } from "../services/selecaoService";
 import { calcularMedias } from "../utils/selecao/regras";
 import { situacaoDocumental } from "../utils/selecao/documentos";
 import { ConfiguracaoInvalidaError } from "../utils/selecao/classificacao";
 
+// Cache em memória (vale enquanto a aba está aberta). Ao voltar para a Seleção,
+// a tela aparece na hora com o que já foi carregado e se atualiza em segundo plano.
+const cacheProcessos = new Map(); // escolaId -> processos
+const cacheProcesso = new Map(); // processoId -> { estrutura, candidatos, documentos, snapshots, escolasOrigem }
+
+/** Só para testes. */
+export function limparCacheSelecao() {
+  cacheProcessos.clear();
+  cacheProcesso.clear();
+}
+
 export function useProcessos(escolaId) {
-  const [processos, setProcessos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [processos, setProcessos] = useState(() => cacheProcessos.get(escolaId) || []);
+  const [loading, setLoading] = useState(() => !cacheProcessos.has(escolaId));
   const [error, setError] = useState(null);
 
   const reload = useCallback(async () => {
-    setLoading(true);
+    const emCache = cacheProcessos.get(escolaId);
+    if (emCache) setProcessos(emCache);
+    setLoading(!emCache);
     setError(null);
     try {
-      setProcessos(await listarProcessos(escolaId));
+      const lista = await listarProcessos(escolaId);
+      cacheProcessos.set(escolaId, lista);
+      setProcessos(lista);
     } catch (e) {
       setError(e.message);
-      setProcessos([]);
+      if (!emCache) setProcessos([]);
     } finally {
       setLoading(false);
     }
@@ -34,44 +47,61 @@ export function useProcessos(escolaId) {
   return { processos, loading, error, reload };
 }
 
-/** Carrega estrutura, candidatos, documentos e snapshots de um processo e deriva as situações. */
+/** Carrega estrutura, candidatos, documentos e snapshots de um processo (uma chamada) e deriva as situações. */
 export function useProcessoSelecao(processoId) {
-  const [estrutura, setEstrutura] = useState(null);
-  const [candidatos, setCandidatos] = useState([]);
-  const [documentos, setDocumentos] = useState([]);
-  const [snapshots, setSnapshots] = useState([]);
-  const [escolasOrigem, setEscolasOrigem] = useState([]);
+  const inicial = cacheProcesso.get(processoId);
+  const [estrutura, setEstrutura] = useState(inicial?.estrutura ?? null);
+  const [candidatos, setCandidatos] = useState(inicial?.candidatos ?? []);
+  const [documentos, setDocumentos] = useState(inicial?.documentos ?? []);
+  const [snapshots, setSnapshots] = useState(inicial?.snapshots ?? []);
+  const [escolasOrigem, setEscolasOrigem] = useState(inicial?.escolasOrigem ?? []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const ticket = useRef(0);
+  // De qual processo são os dados que estão no estado (para não gravar no cache errado).
+  const dadosDe = useRef(inicial ? processoId : null);
+
+  const aplicar = useCallback((dados) => {
+    setEstrutura(dados?.estrutura ?? null);
+    setCandidatos(dados?.candidatos ?? []);
+    setDocumentos(dados?.documentos ?? []);
+    setSnapshots(dados?.snapshots ?? []);
+    setEscolasOrigem(dados?.escolasOrigem ?? []);
+  }, []);
 
   const reload = useCallback(async () => {
+    const meu = ++ticket.current;
     if (!processoId) {
-      setEstrutura(null); setCandidatos([]); setDocumentos([]); setSnapshots([]); setEscolasOrigem([]);
+      dadosDe.current = null;
+      aplicar(null);
+      setLoading(false);
       return;
     }
-    const meu = ++ticket.current;
-    setLoading(true);
+    const emCache = cacheProcesso.get(processoId);
+    if (emCache) { aplicar(emCache); dadosDe.current = processoId; }
+    else if (dadosDe.current !== processoId) { aplicar(null); dadosDe.current = null; }
+    setLoading(!emCache);
     setError(null);
     try {
-      const [e, c, d, s] = await Promise.all([
-        carregarEstrutura(processoId),
-        listarCandidatos(processoId),
-        listarDocumentosDoProcesso(processoId),
-        listarSnapshots(processoId),
-      ]);
+      const dados = await carregarProcessoCompleto(processoId);
       if (meu !== ticket.current) return;
-      setEstrutura(e); setCandidatos(c); setDocumentos(d); setSnapshots(s);
-      // Lista de escolas de origem: não impede o uso do processo se falhar.
-      listarEscolasOrigem(e.processo.escola_id)
-        .then((lista) => { if (meu === ticket.current) setEscolasOrigem(lista); })
-        .catch((err) => console.error("Escolas de origem indisponíveis:", err));
+      // null: processo inexistente ou sem permissão (ex.: preferência antiga); a página escolhe outro.
+      if (dados) cacheProcesso.set(processoId, dados); else cacheProcesso.delete(processoId);
+      aplicar(dados);
+      dadosDe.current = dados ? processoId : null;
     } catch (err) {
       if (meu === ticket.current) setError(err.message);
     } finally {
       if (meu === ticket.current) setLoading(false);
     }
-  }, [processoId]);
+  }, [processoId, aplicar]);
+
+  // Mantém o cache em dia com as alterações locais (cadastros, correções, documentos).
+  useEffect(() => {
+    if (processoId && dadosDe.current === processoId && estrutura) {
+      cacheProcesso.set(processoId, { estrutura, candidatos, documentos, snapshots, escolasOrigem });
+    }
+  }, [processoId, estrutura, candidatos, documentos, snapshots, escolasOrigem]);
 
   useEffect(() => { void reload(); }, [reload]);
 

@@ -24,7 +24,7 @@ import {
   ruleFor,
   emptyConfig,
 } from '../components/horarios/config';
-import { carregarBase, carregarConfiguracao, excluirConfiguracao, payloadConfiguracao, salvarConfiguracao, salvarGrade } from '../services/horarioRepositorio';
+import { carregarConfiguracao, carregarInicio, excluirConfiguracao, payloadConfiguracao, salvarConfiguracao, salvarGrade } from '../services/horarioRepositorio';
 import { indexarCatalogo, materiasCompativeis } from '../components/horarios/catalogo';
 
 const chave = (...partes) => partes.map(String).join('|');
@@ -252,15 +252,20 @@ export const Horarios = () => {
         setLoading(true);
         // Gestor de uma escola só precisa da própria escola; o administrador geral vê todas.
         const escolaId = user?.escola_id && Number(user?.role_id) !== 1 ? user.escola_id : null;
-        const base = await carregarBase({ escolaId });
+        // Uma chamada traz os dados de apoio e a configuração mais recente já montada.
+        const base = await carregarInicio({ escolaId, configuracaoId: selectedConfigId || null });
         if (!active) return;
         setSchools(base.escolas);
         setTurmas(base.turmas);
         setConfigs(base.configuracoes);
         setUsuarios(base.usuarios);
         setDisciplinaCatalogo(base.catalogo);
-        if (!selectedConfigId && base.configuracoes.length) {
-          setSelectedConfigId(String(base.configuracoes[0].id));
+        if (base.carregada) {
+          ignorarProximaCarga.current = base.carregada.id;
+          setSelectedConfigId(base.carregada.id);
+          setCurrentConfig(base.carregada.configuracao);
+          setCurrentStep(1);
+          setGeneratedSchedule(base.carregada.grade || emptyGrade);
         } else if (!currentConfig.escola_id) {
           setCurrentConfig((prev) => ({ ...prev, escola_id: user?.escola_id || base.escolas[0]?.id || '' }));
         }

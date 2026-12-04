@@ -2,28 +2,7 @@
 // tabela e concentra as transformações (linhas do banco ⇄ estado da tela).
 import { supabase } from '../utils/supabase';
 import { WEEK_DAYS } from './horarioService';
-import { PROFESSOR_ROLE_ID, makeAreas } from '../components/horarios/config';
-
-const falhou = (resultados) => resultados.find((resultado) => resultado.error)?.error;
-
-/**
- * Dados de apoio da página. Quem tem escola definida só recebe a própria
- * escola; administradores gerais (sem escola) recebem todas.
- */
-export async function carregarBase({ escolaId } = {}) {
-  const porEscola = (consulta, coluna = 'escola_id') => (escolaId ? consulta.eq(coluna, escolaId) : consulta);
-  const resultados = await Promise.all([
-    porEscola(supabase.from('escolas').select('id, nome').order('nome'), 'id'),
-    porEscola(supabase.from('turmas').select('id, nome, escola_id').order('nome')),
-    porEscola(supabase.from('horario_configuracoes').select('id, nome, escola_id, ano_letivo, semestre, status, created_at').order('created_at', { ascending: false })),
-    porEscola(supabase.from('usuarios').select('id, nome, escola_id, role_id, pdt').eq('role_id', PROFESSOR_ROLE_ID).order('nome')),
-    supabase.from('horario_disciplinas_catalogo').select('id, curso, curriculo, serie, semestre, nome, categoria, area_nome, ordem').eq('ativo', true).order('curso').order('serie').order('semestre').order('ordem'),
-  ]);
-  const erro = falhou(resultados);
-  if (erro) throw erro;
-  const [escolas, turmas, configuracoes, usuarios, catalogo] = resultados.map((resultado) => resultado.data || []);
-  return { escolas, turmas, configuracoes, usuarios, catalogo };
-}
+import { makeAreas } from '../components/horarios/config';
 
 /** Converte as linhas de uma configuração no estado usado pela tela. */
 export function montarConfiguracao(linhas) {
@@ -98,29 +77,34 @@ export function montarGrade(linhas, config, turmas) {
   return { grid, schedule, validation, unscheduled: [] };
 }
 
-/** Carrega uma configuração completa e a grade salva dela. */
-export async function carregarConfiguracao(configId, turmas) {
-  const daConfig = (tabela, colunas = '*') => supabase.from(tabela).select(colunas).eq('configuracao_id', configId);
-  const resultados = await Promise.all([
-    supabase.from('horario_configuracoes').select('id, nome, escola_id, ano_letivo, semestre').eq('id', configId).maybeSingle(),
-    daConfig('horario_config_turmas', 'id, turma_id'),
-    daConfig('horario_areas', 'id, nome, base').order('nome'),
-    daConfig('horario_disciplinas', 'id, nome, area_id').order('nome'),
-    daConfig('horario_professores', 'id, usuario_id, nome, area_id, max_aulas_consecutivas_default, observacao, origem').order('nome'),
-    daConfig('horario_professor_turma', 'id, professor_id, config_turma_id, disciplina_id, aulas_semanais, max_aulas_consecutivas'),
-    daConfig('horario_pdt', 'config_turma_id, professor_id'),
-    daConfig('horario_professor_folgas', 'id, professor_id, dia_semana'),
-    daConfig('horario_professor_indisponibilidades', 'id, professor_id, dia_semana, aula_numero'),
-    daConfig('horario_formacao_area', 'id, area_id, dia_semana, aula_numero'),
-    daConfig('horario_grade_gerada', 'config_turma_id, dia_semana, aula_numero, professor_id, disciplina_id, tipo'),
-  ]);
-  const erro = falhou(resultados);
-  if (erro) throw erro;
-  const [config, ...resto] = resultados.map((resultado) => resultado.data);
-  if (!config) throw new Error('Configuração não encontrada.');
-  const [turmasConfig, areas, disciplinas, professores, vinculos, pdt, folgas, indisponibilidades, formacao, grade] = resto.map((linhas) => linhas || []);
-  const configuracao = montarConfiguracao({ config, turmas: turmasConfig, areas, disciplinas, professores, vinculos, pdt, folgas, indisponibilidades, formacao });
+/** Monta { configuracao, grade } a partir do JSON de horario_carregar_configuracao. */
+function montarCarregada(linhas, turmas) {
+  if (!linhas) throw new Error('Configuração não encontrada.');
+  const { grade = [], ...resto } = linhas;
+  const configuracao = montarConfiguracao(resto);
   return { configuracao, grade: grade.length ? montarGrade(grade, configuracao, turmas) : null };
+}
+
+/** Carrega uma configuração completa e a grade salva dela (uma chamada). */
+export async function carregarConfiguracao(configId, turmas) {
+  const { data, error } = await supabase.rpc('horario_carregar_configuracao', { p_configuracao_id: configId });
+  if (error) throw error;
+  return montarCarregada(data, turmas);
+}
+
+/**
+ * Abertura da página numa chamada só: dados de apoio + a configuração pedida
+ * (ou a mais recente) já montada. Antes eram 16 requisições em duas levas.
+ */
+export async function carregarInicio({ escolaId, configuracaoId } = {}) {
+  const { data, error } = await supabase.rpc('horario_carregar_inicio', {
+    p_escola_id: escolaId || null,
+    p_configuracao_id: configuracaoId || null,
+  });
+  if (error) throw error;
+  const { configuracao: linhas, ...base } = data;
+  const carregada = linhas ? { id: String(linhas.config.id), ...montarCarregada(linhas, base.turmas) } : null;
+  return { ...base, carregada };
 }
 
 /** Monta o corpo da RPC horario_salvar_configuracao a partir do estado da tela. */

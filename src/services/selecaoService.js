@@ -92,6 +92,18 @@ export async function carregarEstrutura(processoId) {
   };
 }
 
+/**
+ * Tudo o que a tela de um processo precisa, numa única chamada (RPC
+ * selecao_carregar_processo, security invoker: o RLS de cada tabela vale).
+ * Devolve null se o processo não existe ou o usuário não pode vê-lo.
+ */
+export async function carregarProcessoCompleto(processoId) {
+  const dados = check(await supabase.rpc("selecao_carregar_processo", { p_processo_id: processoId }));
+  if (!dados) return null;
+  const { processo, cursos, modalidades, vagas, tiposDocumento, candidatos, documentos, snapshots, escolasOrigem } = dados;
+  return { estrutura: { processo, cursos, modalidades, vagas, tiposDocumento }, candidatos, documentos, snapshots, escolasOrigem };
+}
+
 // ---------------- Cursos, modalidades, vagas, documentos ----------------
 
 export async function salvarCurso({ id, processo_id, escola_id, nome, ordem }) {

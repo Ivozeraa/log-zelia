@@ -53,16 +53,19 @@ vi.mock("../../../services/selecaoService", async () => {
     atualizarCandidato: vi.fn(async (id, dados) => ({ ...candidatos.find((c) => c.id === id), ...dados })),
     atualizarDocumento: vi.fn(async (id, d) => ({ ...documentos.find((x) => x.id === id), ...d })),
     listarEscolasOrigem: vi.fn(async () => escolasOrigem),
+    carregarProcessoCompleto: vi.fn(async () => ({ estrutura: { processo, cursos, modalidades, vagas, tiposDocumento }, candidatos, documentos, snapshots, escolasOrigem })),
     criarEscolaOrigem: vi.fn(async (d) => ({ id: `esc-${d.nome}`, ativo: true, externa: false, municipio: null, ...d })),
   };
 });
 
 const service = await import("../../../services/selecaoService");
 const { Selecao } = await import("../../../pages/Selecao");
+const { limparCacheSelecao } = await import("../../../hooks/useSelecao");
 
 const renderPagina = (rota = "/app/selecao") => render(<MemoryRouter initialEntries={[rota]}><Selecao /></MemoryRouter>);
 
 beforeEach(() => {
+  limparCacheSelecao();
   usuarioAtual = { id: "u1", nome: "Diretora", role_id: 2, escola_id: "esc" };
   candidatos = [
     { id: "c1", numero_inscricao: 1, processo_id: "p1", nome: "Ana Souza", data_nascimento: "2010-05-01", curso_id: "ENF", modalidade_codigo: "AMPLA_PUB", rede_origem: "publica", situacao_inscricao: "deferida", notas: notas(9), data_recebimento_documentacao: "2026-12-01" },
@@ -86,6 +89,22 @@ describe("página de Seleção", () => {
     const card = screen.getByText("Aguardando correção").closest("button");
     expect(within(card).getByText("1")).toBeTruthy();
     expect(screen.getByText("Documentação completa").closest("button").textContent).toContain("1");
+  });
+
+  it("carrega o processo numa chamada só e, ao voltar, mostra na hora o que já tinha", async () => {
+    localStorage.setItem("logzelia:selecao:processo:esc", "p1");
+    renderPagina();
+    expect(await screen.findByText("Situação do processo")).toBeTruthy();
+    expect(service.carregarProcessoCompleto).toHaveBeenCalledWith("p1");
+    expect(service.carregarEstrutura).not.toHaveBeenCalled();
+    cleanup();
+
+    // Rede lenta na volta: a tela não espera a resposta para aparecer.
+    service.carregarProcessoCompleto.mockImplementationOnce(() => new Promise(() => {}));
+    service.listarProcessos.mockImplementationOnce(() => new Promise(() => {}));
+    renderPagina();
+    expect(screen.getByText("Situação do processo")).toBeTruthy();
+    localStorage.clear();
   });
 
   it("defere no primeiro clique e a tela atualiza na hora", async () => {

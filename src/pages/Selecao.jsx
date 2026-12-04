@@ -55,7 +55,8 @@ export function Selecao() {
   const aba = abaParam === "configuracao" && !podeGerir ? "painel" : abaParam;
   const setAba = (valor) => setParams((p) => { const n = new URLSearchParams(p); n.set("aba", valor); return n; }, { replace: true });
 
-  const [processoId, setProcessoId] = useState("");
+  // Começa pelo último processo aberto: os dados dele carregam junto com a lista de processos.
+  const [processoId, setProcessoId] = useState(() => (schoolId ? lerPreferencia(schoolId) : ""));
   const [criando, setCriando] = useState(false);
   const dados = useProcessoSelecao(processoId);
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS);

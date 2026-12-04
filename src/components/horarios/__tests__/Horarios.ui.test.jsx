@@ -16,7 +16,7 @@ vi.mock("../../../services/horarioRepositorio", async () => {
   const real = await vi.importActual("../../../services/horarioRepositorio");
   return {
     ...real,
-    carregarBase: vi.fn(async () => base),
+    carregarInicio: vi.fn(async () => base),
     carregarConfiguracao: vi.fn(),
     salvarConfiguracao: vi.fn(async (payload) => payload.id),
     salvarGrade: vi.fn(async (_id, aulas) => aulas.length),
@@ -27,7 +27,7 @@ const repo = await import("../../../services/horarioRepositorio");
 const { Horarios } = await import("../../../pages/Horarios");
 
 beforeEach(() => {
-  base = { escolas: [{ id: "esc", nome: "EEEP Teste" }], turmas, configuracoes: [], usuarios: [{ id: "u9", nome: "Bruno", role_id: 4, escola_id: "esc", pdt: true }], catalogo: [] };
+  base = { carregada: null, escolas: [{ id: "esc", nome: "EEEP Teste" }], turmas, configuracoes: [], usuarios: [{ id: "u9", nome: "Bruno", role_id: 4, escola_id: "esc", pdt: true }], catalogo: [] };
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -37,7 +37,7 @@ describe("página de Horários", () => {
     const user = userEvent.setup();
     render(<Horarios />);
     await screen.findByText("Módulo de Horários Escolares");
-    expect(repo.carregarBase).toHaveBeenCalledWith({ escolaId: "esc" });
+    expect(repo.carregarInicio).toHaveBeenCalledWith({ escolaId: "esc", configuracaoId: null });
 
     await user.type(screen.getByPlaceholderText("Horário 2026.2"), "Horário 2027.1");
     await user.click(screen.getByRole("button", { name: "Continuar" }));
@@ -68,11 +68,13 @@ describe("página de Horários", () => {
       { config_turma_id: "ct1", dia_semana: 2, aula_numero: 1, professor_id: "p1", disciplina_id: "d1", tipo: "aula" },
       { config_turma_id: "ct1", dia_semana: 1, aula_numero: 6, professor_id: "p1", disciplina_id: null, tipo: "fc" },
     ], configuracao, turmas);
-    repo.carregarConfiguracao.mockResolvedValue({ configuracao, grade });
+    base.carregada = { id: "cfg", configuracao, grade };
 
     render(<Horarios />);
     await screen.findByDisplayValue("Horário 2026.1");
-    expect(repo.carregarConfiguracao).toHaveBeenCalledWith("cfg", turmas);
+    // a configuração já vem na chamada inicial: nada de segunda leva de requisições
+    expect(repo.carregarInicio).toHaveBeenCalledTimes(1);
+    expect(repo.carregarConfiguracao).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "7. Revisão e Geração" }));
     expect(screen.getByText("Matemática")).toBeTruthy();
     expect(screen.getByText("Formação para a Cidadania")).toBeTruthy();

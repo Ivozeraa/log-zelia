@@ -6,7 +6,7 @@ vi.mock("../../utils/supabase", () => ({
   supabase: { rpc: (...args) => rpc(...args), from: vi.fn(() => ({ delete: () => del })) },
 }));
 
-const { montarConfiguracao, montarGrade, payloadConfiguracao, salvarConfiguracao, salvarGrade, excluirConfiguracao } = await import("../horarioRepositorio");
+const { carregarConfiguracao, carregarInicio, montarConfiguracao, montarGrade, payloadConfiguracao, salvarConfiguracao, salvarGrade, excluirConfiguracao } = await import("../horarioRepositorio");
 
 const linhas = {
   config: { id: "cfg", nome: "Horário 2026.1", escola_id: "esc", ano_letivo: 2026, semestre: 1 },
@@ -81,5 +81,32 @@ describe("repositório de horários", () => {
     await expect(salvarConfiguracao({ id: "cfg" })).rejects.toThrow("Sem permissão");
     await excluirConfiguracao("cfg");
     expect(del.eq).toHaveBeenCalledWith("id", "cfg");
+  });
+  it("carregarInicio traz apoio e a configuração montada numa chamada só", async () => {
+    const turmas = [{ id: "t1", nome: "1º A" }, { id: "t2", nome: "1º B" }];
+    rpc.mockResolvedValueOnce({
+      data: {
+        escolas: [{ id: "esc", nome: "Zélia" }], turmas, configuracoes: [{ id: "cfg" }], usuarios: [], catalogo: [],
+        configuracao: { ...linhas, grade: [{ config_turma_id: "ct2", dia_semana: 1, aula_numero: 1, professor_id: "p1", disciplina_id: "d1", tipo: "aula" }] },
+      },
+      error: null,
+    });
+    const r = await carregarInicio({ escolaId: "esc" });
+    expect(rpc).toHaveBeenLastCalledWith("horario_carregar_inicio", { p_escola_id: "esc", p_configuracao_id: null });
+    expect(r.turmas).toBe(turmas);
+    expect(r.carregada.id).toBe("cfg");
+    expect(r.carregada.configuracao.turmas).toEqual(["t1", "t2"]);
+    expect(r.carregada.grade.grid.t2[0]).toMatchObject({ turma_nome: "1º B", disciplina: "Matemática" });
+  });
+
+  it("carregarInicio sem configuração e carregarConfiguracao inexistente", async () => {
+    rpc.mockResolvedValueOnce({ data: { escolas: [], turmas: [], configuracoes: [], usuarios: [], catalogo: [], configuracao: null }, error: null });
+    expect((await carregarInicio()).carregada).toBeNull();
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    await expect(carregarConfiguracao("x", [])).rejects.toThrow("Configuração não encontrada.");
+    rpc.mockResolvedValueOnce({ data: { ...linhas, grade: [] }, error: null });
+    const r = await carregarConfiguracao("cfg", []);
+    expect(rpc).toHaveBeenLastCalledWith("horario_carregar_configuracao", { p_configuracao_id: "cfg" });
+    expect(r.grade).toBeNull();
   });
 });
