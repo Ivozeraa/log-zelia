@@ -794,10 +794,15 @@ export const Horarios = () => {
     }
   };
 
+  // Mesmo padrão das outras telas (ex.: Seleção): título na hora e blocos pulsando no lugar do conteúdo.
   if (loading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center gap-3">
-        <FaSpinner className="animate-spin" /> Carregando módulo de horários...
+      <div className="space-y-6 text-slate-900 dark:text-white" aria-busy="true">
+        <PageTitle title="Módulo de Horários Escolares" subtitle="Configuração, validação, geração automática e exportação." />
+        <div className="grid gap-4 md:grid-cols-4">
+          {[0, 1, 2, 3].map((k) => <div key={k} className="h-24 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-900" />)}
+        </div>
+        <div className="h-96 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-900" />
       </div>
     );
   }
