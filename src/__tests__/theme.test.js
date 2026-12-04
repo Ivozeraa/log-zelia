@@ -42,6 +42,18 @@ describe("tema", () => {
     expect(ouvintes).toHaveLength(0);
   });
 
+  it("da chave antiga só aproveita o escuro escolhido no botão", () => {
+    escuro = true;
+    localStorage.setItem("theme", "light");
+    expect(temaAtual()).toBe("dark");
+    escuro = false;
+    localStorage.setItem("theme", "dark");
+    expect(temaAtual()).toBe("dark");
+    salvarTema("light");
+    expect(localStorage.getItem("theme")).toBeNull();
+    expect(temaAtual()).toBe("light");
+  });
+
   it("applyTheme marca o html", () => {
     applyTheme("dark");
     expect(document.documentElement.classList.contains("dark")).toBe(true);

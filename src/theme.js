@@ -1,11 +1,15 @@
-const CHAVE = "theme";
+// "tema" guarda só escolhas feitas no botão. A chave antiga "theme" era gravada em toda
+// visita (sempre "light" por padrão); dela só vale "dark", que exigia clicar no botão.
+const CHAVE = "tema";
+const CHAVE_ANTIGA = "theme";
 const consultaEscuro = () => (typeof window !== "undefined" ? window.matchMedia?.("(prefers-color-scheme: dark)") : null);
 
 /** Tema salvo pela pessoa ("light"/"dark") ou null se ela nunca escolheu. */
 export function temaSalvo() {
   try {
     const v = localStorage.getItem(CHAVE);
-    return v === "dark" || v === "light" ? v : null;
+    if (v === "dark" || v === "light") return v;
+    return localStorage.getItem(CHAVE_ANTIGA) === "dark" ? "dark" : null;
   } catch {
     return null;
   }
@@ -17,7 +21,7 @@ export function temaAtual() {
 }
 
 export function salvarTema(theme) {
-  try { localStorage.setItem(CHAVE, theme); } catch { /* navegação privada */ }
+  try { localStorage.setItem(CHAVE, theme); localStorage.removeItem(CHAVE_ANTIGA); } catch { /* navegação privada */ }
 }
 
 /** Avisa quando o aparelho troca de tema (só importa sem escolha salva). */
