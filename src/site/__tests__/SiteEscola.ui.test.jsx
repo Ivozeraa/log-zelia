@@ -96,4 +96,22 @@ describe("SiteEscola", () => {
     expect(screen.getByText("Site em construção")).toBeTruthy();
     expect(rpc).not.toHaveBeenCalled();
   });
+  it("menu: abre a gaveta, fecha com Esc e com o véu", async () => {
+    rpc.mockResolvedValue({ data: dados, error: null });
+    const user = userEvent.setup();
+    abrir();
+    await screen.findByText("518");
+    const botao = screen.getByRole("button", { name: "Abrir menu" });
+    expect(botao.getAttribute("aria-expanded")).toBe("false");
+    await user.click(botao);
+    const menu = screen.getByRole("navigation", { name: "Menu" });
+    expect(within(menu).getByRole("link", { name: /Seleção/ })).toBeTruthy();
+    expect(document.body.style.overflow).toBe("hidden");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("navigation", { name: "Menu" })).toBeNull();
+    expect(document.body.style.overflow).toBe("");
+    await user.click(screen.getByRole("button", { name: "Abrir menu" }));
+    await user.click(screen.getAllByRole("button", { name: "Fechar menu" })[0]);
+    expect(screen.queryByRole("navigation", { name: "Menu" })).toBeNull();
+  });
 });

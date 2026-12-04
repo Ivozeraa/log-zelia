@@ -13,7 +13,7 @@ export function PaginaSite({ titulo, children }) {
   useEffect(() => { if (config) document.title = `${titulo} | ${config.nome}`; }, [config, titulo]);
   if (!config) return <SiteEmConstrucao />;
   return (
-    <div className="flex min-h-screen flex-col bg-[#f6f8f7] font-inter text-slate-900">
+    <div className="site-raiz flex min-h-screen flex-col bg-[#f6f8f7] dark:bg-slate-950 font-inter text-slate-900 dark:text-white">
       <Cabecalho config={config} prefixo={`${base}/`} />
       <main className="mx-auto w-full max-w-[1240px] flex-1 px-6 py-12 md:py-16">{children(config, base)}</main>
       <Rodape config={config} prefixo={`${base}/`} />

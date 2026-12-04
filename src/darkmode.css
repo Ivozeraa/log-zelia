@@ -100,71 +100,72 @@ button {
   background: rgb(74 222 128 / 0.22);
 }
 
+/* O site público (.site-raiz) usa variantes dark: próprias; estes ajustes globais são só do sistema. */
 /* Common translucent surfaces that otherwise tend to remain too bright. */
-.dark .bg-white\/95 {
+.dark .bg-white\/95:not(.site-raiz *) {
   background-color: rgb(15 23 42 / 0.95) !important;
 }
 
-.dark .bg-white\/90 {
+.dark .bg-white\/90:not(.site-raiz *) {
   background-color: rgb(15 23 42 / 0.90) !important;
 }
 
-.dark .bg-white\/80 {
+.dark .bg-white\/80:not(.site-raiz *) {
   background-color: rgb(15 23 42 / 0.80) !important;
 }
 
-.dark .border-gray-200,
-.dark .border-slate-200 {
+.dark .border-gray-200:not(.site-raiz *),
+.dark .border-slate-200:not(.site-raiz *) {
   border-color: #334155 !important;
 }
 
-.dark .border-slate-300 {
+.dark .border-slate-300:not(.site-raiz *) {
   border-color: #475569 !important;
 }
 
-.dark .text-black {
+.dark .text-black:not(.site-raiz *) {
   color: #f8fafc !important;
 }
 
-.dark .text-gray-900,
-.dark .text-slate-900 {
+.dark .text-gray-900:not(.site-raiz *),
+.dark .text-slate-900:not(.site-raiz *) {
   color: #f8fafc !important;
 }
 
-.dark .text-gray-800,
-.dark .text-slate-800 {
+.dark .text-gray-800:not(.site-raiz *),
+.dark .text-slate-800:not(.site-raiz *) {
   color: #e2e8f0 !important;
 }
 
-.dark .text-gray-700,
-.dark .text-slate-700 {
+.dark .text-gray-700:not(.site-raiz *),
+.dark .text-slate-700:not(.site-raiz *) {
   color: #cbd5e1 !important;
 }
 
-.dark .text-gray-600,
-.dark .text-slate-600,
-.dark .text-gray-500,
-.dark .text-slate-500 {
+.dark .text-gray-600:not(.site-raiz *),
+.dark .text-slate-600:not(.site-raiz *),
+.dark .text-gray-500:not(.site-raiz *),
+.dark .text-slate-500:not(.site-raiz *) {
   color: #94a3b8 !important;
 }
 
-.dark .bg-gray-50,
-.dark .bg-slate-50 {
+.dark .bg-gray-50:not(.site-raiz *),
+.dark .bg-slate-50:not(.site-raiz *) {
   background-color: #111827 !important;
 }
 
-.dark .bg-gray-100,
-.dark .bg-slate-100 {
+.dark .bg-gray-100:not(.site-raiz *),
+.dark .bg-slate-100:not(.site-raiz *) {
   background-color: #0f172a !important;
 }
 
-.dark .bg-gray-200,
-.dark .bg-slate-200 {
+.dark .bg-gray-200:not(.site-raiz *),
+.dark .bg-slate-200:not(.site-raiz *) {
   background-color: #1e293b !important;
 }
 
-.dark .hover\:bg-slate-50:hover,
-.dark .hover\:bg-gray-50:hover {
+.dark .hover\:bg-slate-50:not(.site-raiz *):hover,
+.dark .hover\:bg-gray-50:not(.site-raiz *):hover {
   background-color: #1e293b !important;
 }
 

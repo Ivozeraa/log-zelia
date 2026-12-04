@@ -1,19 +1,48 @@
-/* Movimento do site da escola. Tudo some para quem pede menos animação. */
-.site-slide { transition: opacity .8s ease, transform 1.2s ease; }
+/* Movimento do site da escola. Quem pede menos animação vê tudo parado. */
 
-@keyframes site-sobe { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+/* Revelar ao rolar (a classe site-animar só entra quando o observador existe) */
+.site-animar .site-rv { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--atraso, 0ms); }
+.site-animar .site-rv.site-visivel { opacity: 1; transform: none; }
 
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .site-rv { animation: site-sobe both; animation-timeline: view(); animation-range: entry 0% cover 25%; }
-  }
-}
+/* Carrossel */
+.site-slide { transition: opacity .7s ease; }
+.site-slide .site-fundo { transition: transform 3.6s ease-out; transform: scale(1.08); }
+.site-slide[aria-hidden="false"] .site-fundo { transform: scale(1); }
+@keyframes site-entra { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+.site-slide[aria-hidden="false"] .site-entra { animation: site-entra .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--atraso, 0ms); }
+@keyframes site-progresso { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.site-progresso { transform-origin: left; animation: site-progresso var(--duracao, 3000ms) linear both; }
+.site-pausado .site-progresso { animation-play-state: paused; }
 
-@media (prefers-reduced-motion: reduce) {
-  .site-slide { transition: none; }
-}
-
+/* Cartões */
 .site-card { transition: transform .25s, box-shadow .25s, border-color .25s; }
 .site-card:hover { transform: translateY(-5px); box-shadow: 0 24px 44px -28px rgb(15 23 42 / .55); border-color: #86efac; }
+.dark .site-card:hover { border-color: #166534; box-shadow: 0 24px 44px -28px rgb(0 0 0 / .8); }
 .site-card .site-vai { display: inline-block; transition: transform .25s; }
 .site-card:hover .site-vai { transform: translateX(4px); }
+
+/* Gaveta do menu */
+@keyframes site-gaveta { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes site-fundo-gaveta { from { opacity: 0; } to { opacity: 1; } }
+.site-gaveta { animation: site-gaveta .32s cubic-bezier(.2,.8,.2,1) both; }
+.site-veu { animation: site-fundo-gaveta .25s ease both; }
+.site-gaveta .site-item { animation: site-entra .45s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--atraso, 0ms); }
+
+/* Ícone do menu: três barras que viram X */
+.site-burger span { position: absolute; left: 12px; width: 20px; height: 2px; border-radius: 2px; background: currentColor; transition: transform .3s, opacity .2s, top .3s; }
+.site-burger span:nth-child(1) { top: 15px; }
+.site-burger span:nth-child(2) { top: 21px; }
+.site-burger span:nth-child(3) { top: 27px; }
+.site-burger[aria-expanded="true"] span:nth-child(1) { top: 21px; transform: rotate(45deg); }
+.site-burger[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+.site-burger[aria-expanded="true"] span:nth-child(3) { top: 21px; transform: rotate(-45deg); }
+
+/* Rolagem horizontal sem barra (cursos e agenda no celular) */
+.site-trilho { scrollbar-width: none; }
+.site-trilho::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-slide, .site-slide .site-fundo, .site-card, .site-burger span { transition: none; }
+  .site-slide .site-fundo { transform: none; }
+  .site-slide[aria-hidden="false"] .site-entra, .site-gaveta, .site-veu, .site-gaveta .site-item, .site-progresso { animation: none; }
+}
