@@ -1,34 +1,29 @@
 import { useEffect, useState } from "react";
-import { applyTheme } from "../theme";
-
-const getStoredTheme = () => {
-  if (typeof window === "undefined") return "light";
-  return localStorage.getItem("theme") === "dark" ? "dark" : "light";
-};
+import { aoMudarTemaDoAparelho, applyTheme, salvarTema, temaAtual } from "../theme";
 
 export function useTheme() {
-  const [theme, setTheme] = useState(getStoredTheme);
+  const [theme, setTheme] = useState(temaAtual);
+
+  useEffect(() => { applyTheme(theme); }, [theme]);
 
   useEffect(() => {
-    applyTheme(theme);
-    localStorage.setItem("theme", theme);
-    window.dispatchEvent(new CustomEvent("logview-theme-change", { detail: theme }));
-  }, [theme]);
-
-  useEffect(() => {
-    const syncTheme = () => setTheme(getStoredTheme());
-
-    window.addEventListener("storage", syncTheme);
-    window.addEventListener("logview-theme-change", syncTheme);
-
+    const sincronizar = () => setTheme(temaAtual());
+    window.addEventListener("storage", sincronizar);
+    window.addEventListener("logview-theme-change", sincronizar);
+    const pararAparelho = aoMudarTemaDoAparelho(setTheme);
     return () => {
-      window.removeEventListener("storage", syncTheme);
-      window.removeEventListener("logview-theme-change", syncTheme);
+      window.removeEventListener("storage", sincronizar);
+      window.removeEventListener("logview-theme-change", sincronizar);
+      pararAparelho();
     };
   }, []);
 
+  // Só grava quando a pessoa escolhe; até lá o tema segue o aparelho.
   const toggleTheme = () => {
-    setTheme((current) => (current === "dark" ? "light" : "dark"));
+    const novo = theme === "dark" ? "light" : "dark";
+    salvarTema(novo);
+    setTheme(novo);
+    window.dispatchEvent(new CustomEvent("logview-theme-change", { detail: novo }));
   };
 
   return { theme, toggleTheme };
